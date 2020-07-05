@@ -24,7 +24,7 @@ export class ChallengeService {
         );
 
         if (!challengeResponse) {
-            throw new Error("No such challenge");
+            throw new Error('Failed Challenge Response');
         }
 
         return challengeResponse;
@@ -45,7 +45,7 @@ export class ChallengeService {
         );
 
         if (!challenge) {
-            throw new Error("No such challenge");
+            throw new Error('Failed Challenge Response');
         }
 
         return challenge;
@@ -61,7 +61,7 @@ export class ChallengeService {
         );
 
         if (!challenge) {
-            throw new Error("No such challenge");
+            throw new Error('Failed Challenge Response');
         }
 
         return challenge;
