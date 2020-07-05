@@ -1,0 +1,19 @@
+{
+    "type": "postgres",
+    "host": "hansken.db.elephantsql.com",
+    "port": "5432",
+    "username": "ejxhhupr",
+    "password": "x6uATPqKIxPahgKFkgBPZTf7ybkBIX0N",
+    "database": "ejxhhupr",
+    "entities": [
+        "dist/entity/*.js"
+    ],
+    "uuidExtension": "pgcrypto",
+    "logging": true,
+    "synchronize": false,
+    "migrationsTableName": "typeorm_migrations",
+    "migrations": ["dist/migration/*.js"],
+    "cli": {
+        "migrationsDir": "src/migration"
+    }
+}

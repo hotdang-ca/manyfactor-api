@@ -1,0 +1,16 @@
+version: '2'
+
+services:
+  api:
+    restart: always
+    ports: 
+      - "3001:3001"
+    container_name: manyfactor_api
+    build:
+      context: .
+      dockerfile: Manyfactor.Dockerfile
+
+networks:
+  default:
+    external:
+      name: nginx-proxy
