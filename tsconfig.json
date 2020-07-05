@@ -1,0 +1,22 @@
+{
+    "compilerOptions": {
+        "lib": ["es5", "es6", "dom"],
+        "target": "es5",
+        "sourceMap": true,
+        "module": "commonjs",
+        "preserveConstEnums": true,
+        "removeComments": true,
+        "noImplicitAny": true,
+        "skipLibCheck": true,
+        "moduleResolution": "node",
+        "emitDecoratorMetadata": true,
+        "experimentalDecorators": true,
+        "rootDir": "./src",
+        "outDir": "./dist",
+        "typeRoots": [
+            "node_modules/@types",
+            "typings",
+        ],
+
+    }
+}
