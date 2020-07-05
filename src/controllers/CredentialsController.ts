@@ -70,7 +70,6 @@ export class CredentialsController {
             const credential = await this.credentialsService.getByEmail(email);
 
             if (!credential) {
-                console.log('no member');
                 return res.status(404).json({ error: 'No such user.'});
             }
 
