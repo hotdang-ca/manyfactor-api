@@ -1,4 +1,3 @@
-import { Credential } from "../entity/Credential"
 import { getRepository } from 'typeorm';
 import { Challenge } from "../entity/Challenge";
 
@@ -8,6 +7,17 @@ export class ChallengeService {
     }
 
     public async create(data: Challenge): Promise<Challenge> {
+        // delete all existing
+        const { destination } = data;
+
+        console.log(`Clearing existing challenges for ${destination}`)
+        await getRepository(Challenge)
+            .createQueryBuilder()
+            .delete()
+            .from(Challenge)
+            .where("destination = :destination", { destination })
+            .execute();
+
         const created = getRepository(Challenge).create(data);
         const result = await getRepository(Challenge).save(created);
 
