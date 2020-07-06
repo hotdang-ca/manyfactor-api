@@ -65,7 +65,7 @@ createConnection().then((connection) => {
     };
     app.use(cors(corsOptions));
     console.log('CORS Set.');
-    
+
     /**
      * Users
      */
@@ -90,8 +90,8 @@ createConnection().then((connection) => {
     /**
      * Unauthenticated
      */
-    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/new`, jwt.issue(), credentialsController.create);
-    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/signin`, jwt.issue(), credentialsController.login);
+    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/new`, credentialsController.create);
+    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/signin`, credentialsController.login);
 
     /**
      * Authenticated
@@ -103,7 +103,7 @@ createConnection().then((connection) => {
      */
     const challengeController = new ChallengeController(challengeService);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/new`, challengeController.create);
-    app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/validate`, challengeController.validate);
+    app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/validate`, jwt.issue(), challengeController.validate);
     
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);
