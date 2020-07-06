@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 const cors = require('cors');
+const JWTExpress = require('jwt-express');
 
 import * as bodyParser from 'body-parser';
 import * as express from 'express';
@@ -25,28 +26,80 @@ const usersService = new UsersService();
 const credentialsService = new CredentialsService();
 const challengeService = new ChallengeService();
 
+const jwt = new JWTExpress(
+    'manyfactor-io',
+    'X-Access-Token',
+    '10m',
+    // .issue()
+    (req:any, res:any, setPayload: (payload: any) => void) => {
+        setPayload({
+           principal: req.body?.email || 'nobody@nowhere.com',
+        });
+        console.log('JWT issued');
+    },
+    // .verify()
+    (req:any, payload: any, next: any) => {
+        console.log('JWT verified');
+        next();
+    }
+);
+
+if (!jwt) {
+
+} else {
+    console.log('JWT Initialized.');
+}
+
 createConnection().then((connection) => {
     const app = express();
     app.use(bodyParser.json());
-
+    
+    const corsOptions = {
+        allowedHeaders: [
+            'Origin', 
+            'X-Requested-With', 
+            'Content-Type', 'Accept',
+            'Authorization',
+            'X-Access-Token',
+        ],
+    };
+    app.use(cors(corsOptions));
+    console.log('CORS Set.');
+    
     /**
      * Users
      */
     const usersController = new UsersController(usersService);
-    app.get(`${API_BASE}/${USERS_ENDPOINT}`, usersController.list);
+    /**
+     * Authenticated
+     */
+    app.get(`${API_BASE}/${USERS_ENDPOINT}`, jwt.verify(), usersController.list);
+    app.put(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.updateById);
+    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.getById);
+
+    /**
+     * Unauthenticated
+     */
     app.post(`${API_BASE}/${USERS_ENDPOINT}`, usersController.create);
-    app.put(`${API_BASE}/${USERS_ENDPOINT}/:id`, usersController.updateById);
-    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, usersController.getById);
 
     /**
      * Credentials, eg, account management
      */
-    const credentialsController = new CredentialsController(credentialsService, usersService);
-    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/new`, credentialsController.create);
-    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/signin`, credentialsController.login);
+    const credentialsController = new CredentialsController(credentialsService);
 
     /**
-     * Challenges
+     * Unauthenticated
+     */
+    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/new`, jwt.issue(), credentialsController.create);
+    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/signin`, jwt.issue(), credentialsController.login);
+
+    /**
+     * Authenticated
+     */
+    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, jwt.verify(), credentialsController.updateById);
+    
+    /**
+     * Challenges, all unauthenticated
      */
     const challengeController = new ChallengeController(challengeService);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/new`, challengeController.create);
