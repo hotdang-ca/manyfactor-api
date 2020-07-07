@@ -33,7 +33,8 @@ const jwt = new JWTExpress(
     // .issue()
     (req:any, res:any, setPayload: (payload: any) => void) => {
         setPayload({
-           principal: req.body?.email || 'nobody@nowhere.com',
+            principal: req.body.principal,
+            sub: req.body.sub,
         });
         console.log('JWT issued');
     },

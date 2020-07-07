@@ -43,8 +43,8 @@ export class ChallengeController {
                     const data: Mailgun.messages.SendData = {
                         from: 'Manyfactor.io <manyfactor@mg.hotdang.ca>',
                         to: challenge.destination,
-                        subject: 'Your Manyfactor.io One Type Password',
-                        text: `${challenge.challenge} is your Manyfactor.io One Type Password`,
+                        subject: 'Your Manyfactor.io One Time Password',
+                        text: `${challenge.challenge} is your Manyfactor.io One Time Password`,
                     };
 
                     this.mailgunApi.messages().send(data, (error: Mailgun.Error, body: Mailgun.messages.SendResponse) => {
@@ -82,10 +82,14 @@ export class ChallengeController {
                 case ChallengeType.EMAIL:
                     const valid = this.validateHotp(challenge.challenge, challenge.hotpCounter);
                     if (valid) {
-                        // delete the response
+                        // delete the challenge
                         await this.challengeService.remove(challenge);
 
-                        return res.status(200).json({ status: 'success'});
+                        return res.status(200).json({
+                            status: 'success',
+                            sub: challenge.sub,
+                            principal: challenge.destination,
+                        });
                     }
 
                     return res.status(400).json({ error: 'failed challenge'});
@@ -97,12 +101,12 @@ export class ChallengeController {
         }
     }
 
+    // TODO: move to a separate controller
     private getChallengeToken(): [string, number] {
         const secret = 'KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD';
         const counter = Math.floor(Math.random() * 1000);
 
         const token = hotp.generate(secret, counter);
-        console.log(`issued hotp token ${token}`);
         return [token, counter];
     }
 
