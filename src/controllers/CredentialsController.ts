@@ -54,7 +54,7 @@ export class CredentialsController {
 
         try {
             const credential = await this.credentialsService.getByEmail(email);
-
+            
             if (!credential) {
                 return res.status(404).json({ error: 'No such user.'});
             }

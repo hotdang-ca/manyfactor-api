@@ -40,6 +40,7 @@ export class CredentialsService {
                 where: [
                     { email }
                 ],
+                relations: ['user'],
             },
         );
 

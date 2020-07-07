@@ -26,7 +26,15 @@ export class Challenge {
      * If NOTIFICATION, the deviceId
      */
     @Column()
+    @Index()
     public destination: string;
+
+    /**
+     * The subject; usually a UserId
+     */
+    @Column()
+    @Index()
+    public sub: string;
 
     /**
      * Challenge response. The code being used to challenge against
