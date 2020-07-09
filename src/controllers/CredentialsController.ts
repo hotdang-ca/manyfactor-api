@@ -36,7 +36,8 @@ export class CredentialsController {
 
     public async updateById(req: Request, res: Response) {
         const { id } = req.params;
-
+        console.log('update data', req.body);
+        
         try {
             const updated = await this.credentialsService.updateById(id, req.body);
             return res.status(201).send({ credential: updated });

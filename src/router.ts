@@ -97,8 +97,8 @@ createConnection().then((connection) => {
     /**
      * Authenticated
      */
-    app.post(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, jwt.verify(), credentialsController.updateById);
-    
+    app.put(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, jwt.verify(), credentialsController.updateById);
+
     /**
      * Challenges, all unauthenticated
      */

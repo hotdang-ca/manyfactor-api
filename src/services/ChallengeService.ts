@@ -43,6 +43,7 @@ export class ChallengeService {
     public async remove(challenge: Challenge): Promise<void> {
         await getRepository(Challenge).delete(challenge.id);
         // TODO: we will remove the challenge, but we should log the event
+        // TODO: remove, but based on the type
     }
 
     public async getByEmail(email: string): Promise<Challenge> {
