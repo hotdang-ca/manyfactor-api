@@ -35,7 +35,7 @@ export class UsersService {
     public async updateById(userId: string, updateData: User): Promise<User> {
         const user = await getRepository(User).findOne(userId);
         if (!user) {
-            throw new Error("No such student");
+            throw new Error("No such user");
         }
 
         getRepository(User).merge(user, {
