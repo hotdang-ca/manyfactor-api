@@ -29,7 +29,7 @@ const challengeService = new ChallengeService();
 const jwt = new JWTExpress(
     'manyfactor-io',
     'X-Access-Token',
-    '10m',
+    '30m',
     // .issue()
     (req:any, res:any, setPayload: (payload: any) => void) => {
         setPayload({
