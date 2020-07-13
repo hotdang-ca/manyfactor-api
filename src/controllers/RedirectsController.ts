@@ -19,4 +19,10 @@ export class RedirectsController {
         const redirects = await this.redirectsService.getByUserId(req.params.id);
         return res.send({ redirects });
     }
+
+    public async delete(req: Request, res: Response) {
+        const { id } = req.params;
+        await this.redirectsService.removeById(id);
+        return res.status(204).send();
+    }
 }

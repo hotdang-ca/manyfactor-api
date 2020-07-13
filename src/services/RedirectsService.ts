@@ -20,4 +20,8 @@ export class RedirectsService {
         });
         return redirects;
     }
+
+    public async removeById(id: string): Promise<void> {
+        const result = await getRepository(Redirect).delete(id);
+    }
 }

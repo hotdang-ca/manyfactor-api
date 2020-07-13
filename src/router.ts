@@ -123,4 +123,5 @@ createConnection().then((connection) => {
 
     // TODO: make this just use the sub in the jwt token
     app.get(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.listByUserId);
+    app.delete(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.delete);
 });
