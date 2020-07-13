@@ -10,10 +10,12 @@ import { createConnection } from 'typeorm';
 import { CredentialsController } from './controllers/CredentialsController';
 import { CredentialsService } from './services/CredentialsService';
 import { ChallengeService } from './services/ChallengeService';
+import { RedirectsService } from './services/RedirectsService';
 
 import { UsersController } from './controllers/UsersController';
 import { UsersService } from './services/UsersService';
 import { ChallengeController } from './controllers/ChallengeController';
+import { RedirectsController } from './controllers/RedirectsController';
 
 const PORT = 3001;
 
@@ -21,10 +23,12 @@ const API_BASE = '/api/v1';
 const CREDENTIALS_ENPOINT = 'auth';
 const USERS_ENDPOINT = 'users';
 const CHALLENGES_ENDPOINT = 'challenges';
+const REDIRECTS_ENDPOINT = 'redirects';
 
 const usersService = new UsersService();
 const credentialsService = new CredentialsService();
 const challengeService = new ChallengeService();
+const redirectsService = new RedirectsService();
 
 const jwt = new JWTExpress(
     'manyfactor-io',
@@ -50,6 +54,7 @@ if (!jwt) {
 } else {
     console.log('JWT Initialized.');
 }
+
 
 createConnection().then((connection) => {
     const app = express();
@@ -109,4 +114,13 @@ createConnection().then((connection) => {
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);
     });
+
+    /**
+     * Redirects, all AUTHENTICATED
+     */
+    const redirectsController = new RedirectsController(redirectsService);
+    app.post(`${API_BASE}/${REDIRECTS_ENDPOINT}`, redirectsController.create);
+
+    // TODO: make this just use the sub in the jwt token
+    app.get(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.listByUserId);
 });
