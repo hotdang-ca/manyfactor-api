@@ -24,4 +24,18 @@ export class RedirectsService {
     public async removeById(id: string): Promise<void> {
         const result = await getRepository(Redirect).delete(id);
     }
+
+    public async updateById(redirectId: string, updateData: Redirect): Promise<Redirect> {
+        const redirect = await getRepository(Redirect).findOne(redirectId);
+        if (!redirect) {
+            throw new Error("No such redirect");
+        }
+
+        getRepository(Redirect).merge(redirect, {
+            ...updateData,
+        });
+
+        const result = await getRepository(Redirect).save(redirect);
+        return result;
+    }
 }

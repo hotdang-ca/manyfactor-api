@@ -73,25 +73,40 @@ createConnection().then((connection) => {
     console.log('CORS Set.');
 
     /**
-     * Users
+     * Init controllers
+     */
+
+    /**
+     * Users controller
      */
     const usersController = new UsersController(usersService);
+    
+    /**
+     * Redirects controller, manage user redirects
+     */
+    const redirectsController = new RedirectsController(redirectsService);
+
+    /**
+     * Credentials, eg, account management
+     */
+    const credentialsController = new CredentialsController(credentialsService);
+    
+    /**
+     * Challenges, creating new challenges and verification
+     */
+    const challengeController = new ChallengeController(challengeService);
+
     /**
      * Authenticated
      */
     app.get(`${API_BASE}/${USERS_ENDPOINT}`, jwt.verify(), usersController.list);
     app.put(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.updateById);
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.getById);
-
+    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.listByUserId);
     /**
      * Unauthenticated
      */
     app.post(`${API_BASE}/${USERS_ENDPOINT}`, usersController.create);
-
-    /**
-     * Credentials, eg, account management
-     */
-    const credentialsController = new CredentialsController(credentialsService);
 
     /**
      * Unauthenticated
@@ -105,23 +120,23 @@ createConnection().then((connection) => {
     app.put(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, jwt.verify(), credentialsController.updateById);
 
     /**
-     * Challenges, all unauthenticated
+     * Unauthenticated
      */
-    const challengeController = new ChallengeController(challengeService);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/new`, challengeController.create);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/validate`, jwt.issue(), challengeController.validate);
     
-    app.listen(PORT, () => {
-        console.log(`Manyfactor API Listening on port ${PORT}`);
-    });
-
     /**
      * Redirects, all AUTHENTICATED
+     * TODO: actually require authentication
      */
-    const redirectsController = new RedirectsController(redirectsService);
     app.post(`${API_BASE}/${REDIRECTS_ENDPOINT}`, redirectsController.create);
 
     // TODO: make this just use the sub in the jwt token
     app.get(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.listByUserId);
     app.delete(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.delete);
+    app.put(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.updateById);
+
+    app.listen(PORT, () => {
+        console.log(`Manyfactor API Listening on port ${PORT}`);
+    });
 });

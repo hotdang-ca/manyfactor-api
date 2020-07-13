@@ -25,4 +25,15 @@ export class RedirectsController {
         await this.redirectsService.removeById(id);
         return res.status(204).send();
     }
+
+    public async updateById(req: Request, res: Response) {
+        const { id } = req.params;
+
+        try {
+            const updated = await this.redirectsService.updateById(id, req.body);
+            return res.status(201).send({ redirect: updated });
+        } catch (e) {
+            return res.status(404).json({ error: e.message });
+        }
+    }
 }
