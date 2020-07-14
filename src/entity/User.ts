@@ -5,8 +5,10 @@ import {
     OneToOne,
     JoinColumn,
     CreateDateColumn,
+    OneToMany,
 } from "typeorm";
 import { Credential } from './Credential';
+import { Redirect } from "./Redirect";
 
 @Entity()
 export class User {
@@ -23,6 +25,9 @@ export class User {
     @JoinColumn()
     credential: Credential;
 
+    @OneToMany(type => Redirect, redirect => redirect.user)
+    public redirects: Redirect[];
+    
     @CreateDateColumn()
     public createdAt: Date;
 

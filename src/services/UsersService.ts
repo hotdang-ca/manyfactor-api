@@ -24,7 +24,12 @@ export class UsersService {
     }
 
     public async getById(userId: string): Promise<User> {
-        const user: User = await getRepository(User).findOne(userId, { relations: ['credential' ] });
+        const user: User = await getRepository(User)
+            .findOne(userId,
+                { 
+                    relations: ['credential', 'redirects' ],
+                }
+            );
         if (!user) {
             throw new Error("No such user.");
         }

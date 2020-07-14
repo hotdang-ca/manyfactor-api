@@ -10,10 +10,12 @@ import { createConnection } from 'typeorm';
 import { CredentialsController } from './controllers/CredentialsController';
 import { CredentialsService } from './services/CredentialsService';
 import { ChallengeService } from './services/ChallengeService';
+import { RedirectsService } from './services/RedirectsService';
 
 import { UsersController } from './controllers/UsersController';
 import { UsersService } from './services/UsersService';
 import { ChallengeController } from './controllers/ChallengeController';
+import { RedirectsController } from './controllers/RedirectsController';
 
 const PORT = 3001;
 
@@ -21,10 +23,12 @@ const API_BASE = '/api/v1';
 const CREDENTIALS_ENPOINT = 'auth';
 const USERS_ENDPOINT = 'users';
 const CHALLENGES_ENDPOINT = 'challenges';
+const REDIRECTS_ENDPOINT = 'redirects';
 
 const usersService = new UsersService();
 const credentialsService = new CredentialsService();
 const challengeService = new ChallengeService();
+const redirectsService = new RedirectsService();
 
 const jwt = new JWTExpress(
     'manyfactor-io',
@@ -51,6 +55,7 @@ if (!jwt) {
     console.log('JWT Initialized.');
 }
 
+
 createConnection().then((connection) => {
     const app = express();
     app.use(bodyParser.json());
@@ -68,25 +73,46 @@ createConnection().then((connection) => {
     console.log('CORS Set.');
 
     /**
-     * Users
+     * Init controllers
+     */
+
+    /**
+     * Users controller
      */
     const usersController = new UsersController(usersService);
+    
+    /**
+     * Redirects controller, manage user redirects
+     */
+    const redirectsController = new RedirectsController(redirectsService);
+
+    /**
+     * Credentials, eg, account management
+     */
+    const credentialsController = new CredentialsController(credentialsService);
+    
+    /**
+     * Challenges, creating new challenges and verification
+     */
+    const challengeController = new ChallengeController(challengeService);
+
     /**
      * Authenticated
      */
     app.get(`${API_BASE}/${USERS_ENDPOINT}`, jwt.verify(), usersController.list);
     app.put(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.updateById);
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.getById);
+    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.listByUserId);
+    app.post(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.create);
+    
+    // a little bit of a filter, though we don't use :userId
+    // TODO: actually use :userId
+    app.delete(`${API_BASE}/${USERS_ENDPOINT}/:userId/redirects/:id`, redirectsController.delete);
 
     /**
      * Unauthenticated
      */
     app.post(`${API_BASE}/${USERS_ENDPOINT}`, usersController.create);
-
-    /**
-     * Credentials, eg, account management
-     */
-    const credentialsController = new CredentialsController(credentialsService);
 
     /**
      * Unauthenticated
@@ -100,12 +126,22 @@ createConnection().then((connection) => {
     app.put(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, jwt.verify(), credentialsController.updateById);
 
     /**
-     * Challenges, all unauthenticated
+     * Unauthenticated
      */
-    const challengeController = new ChallengeController(challengeService);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/new`, challengeController.create);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/validate`, jwt.issue(), challengeController.validate);
     
+    /**
+     * Redirects, all AUTHENTICATED
+     * TODO: actually require authentication
+     */
+    app.post(`${API_BASE}/${REDIRECTS_ENDPOINT}`, redirectsController.create);
+
+    // TODO: make this just use the sub in the jwt token
+    app.get(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.listByUserId);
+    app.delete(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.delete);
+    app.put(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.updateById);
+
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);
     });
