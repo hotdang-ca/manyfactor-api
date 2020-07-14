@@ -11,7 +11,17 @@ export class RedirectsController {
     }
 
     public async create(req: Request, res: Response) {
-        const redirect = await this.redirectsService.create(req.body);
+        // if using off the users endpoint, it won't have a user id; so let's assign it here.
+        let payload = req.body;
+        if (req.params && req.params.id) {
+            payload = {
+                ...payload,
+                user: req.params.id,
+            };
+        }
+
+        console.log('new redirect', payload);
+        const redirect = await this.redirectsService.create(payload);
         return res.send({ redirect });
     }
 
