@@ -103,6 +103,7 @@ createConnection().then((connection) => {
     app.put(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.updateById);
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.getById);
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.listByUserId);
+    app.post(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.create);
     /**
      * Unauthenticated
      */
