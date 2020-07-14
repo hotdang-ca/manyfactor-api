@@ -104,6 +104,11 @@ createConnection().then((connection) => {
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.getById);
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.listByUserId);
     app.post(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.create);
+    
+    // a little bit of a filter, though we don't use :userId
+    // TODO: actually use :userId
+    app.delete(`${API_BASE}/${USERS_ENDPOINT}/:userId/redirects/:id`, redirectsController.delete);
+
     /**
      * Unauthenticated
      */
