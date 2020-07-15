@@ -11,11 +11,13 @@ import { CredentialsController } from './controllers/CredentialsController';
 import { CredentialsService } from './services/CredentialsService';
 import { ChallengeService } from './services/ChallengeService';
 import { RedirectsService } from './services/RedirectsService';
+import { WebhooksService } from './services/WebhooksService';
 
 import { UsersController } from './controllers/UsersController';
 import { UsersService } from './services/UsersService';
 import { ChallengeController } from './controllers/ChallengeController';
 import { RedirectsController } from './controllers/RedirectsController';
+import { WebhooksController } from './controllers/WebhooksController';
 
 const PORT = 3001;
 
@@ -24,11 +26,13 @@ const CREDENTIALS_ENPOINT = 'auth';
 const USERS_ENDPOINT = 'users';
 const CHALLENGES_ENDPOINT = 'challenges';
 const REDIRECTS_ENDPOINT = 'redirects';
+const WEBHOOKS_ENDPOINT = 'webhooks';
 
 const usersService = new UsersService();
 const credentialsService = new CredentialsService();
 const challengeService = new ChallengeService();
 const redirectsService = new RedirectsService();
+const webhooksService = new WebhooksService();
 
 const jwt = new JWTExpress(
     'manyfactor-io',
@@ -97,6 +101,11 @@ createConnection().then((connection) => {
     const challengeController = new ChallengeController(challengeService);
 
     /**
+     * Webhooks, handling incoming messages and sending to their destination
+     */
+    const webhooksController = new WebhooksController(webhooksService, usersService, redirectsService);
+
+    /**
      * Authenticated
      */
     app.get(`${API_BASE}/${USERS_ENDPOINT}`, jwt.verify(), usersController.list);
@@ -141,6 +150,9 @@ createConnection().then((connection) => {
     app.get(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.listByUserId);
     app.delete(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.delete);
     app.put(`${API_BASE}/${REDIRECTS_ENDPOINT}/:id`, redirectsController.updateById);
+
+    // TODO: put in own redirector controller
+    app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-sms`, webhooksController.incomingSms);
 
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);

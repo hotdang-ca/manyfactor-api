@@ -1,5 +1,6 @@
 import { getRepository } from 'typeorm';
 import { Redirect } from '../entity/Redirect';
+import { ChallengeType } from '../enums/ChallengeType';
 
 export class RedirectsService {
     constructor() {
@@ -37,5 +38,23 @@ export class RedirectsService {
 
         const result = await getRepository(Redirect).save(redirect);
         return result;
+    }
+
+    public async getByIncomingSms(incomingSms: string): Promise<Redirect> {
+        const redirect: Redirect = await getRepository(Redirect).findOne(
+            {
+                where: [
+                    { 
+                        sourceType: ChallengeType.SMS,
+                        source: incomingSms,
+                    }
+                ]
+            });
+        
+        if (!redirect) {
+            throw new Error('No such redirect');
+        }
+
+        return redirect;
     }
 }
