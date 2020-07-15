@@ -57,4 +57,21 @@ export class RedirectsService {
 
         return redirect;
     }
+
+    public async getByIncomingEmail(email: string): Promise<Redirect> {
+        const redirect: Redirect = await getRepository(Redirect).findOne({
+            where: [
+                {
+                    sourceType: ChallengeType.EMAIL,
+                    source: email,
+                }
+            ]
+        });
+
+        if (!redirect) {
+            throw new Error('No such redirect');
+        }
+
+        return redirect;
+    }
 }

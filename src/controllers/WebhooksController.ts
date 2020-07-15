@@ -12,6 +12,12 @@ interface TwilioPayload {
     From: string;
 }
 
+interface SmtpPayload {
+    to: string;
+    from: string;
+    body: string;
+}
+
 @boundClass
 export class WebhooksController {
     private readonly webhooksService: WebhooksService;
@@ -29,10 +35,41 @@ export class WebhooksController {
         });
     }
 
+    public async incomingEmail(req: Request, res: Response) {
+        const smtpPayload: SmtpPayload = req.body;
+        const { to, from, body } = smtpPayload;
+
+        try {
+            const redirect = await this.redirectsService.getByIncomingEmail(to);
+            const { destination, destinationType } = redirect;
+
+            switch (destinationType) {
+                case ChallengeType.EMAIL:
+                    this.webhooksService.sendEmail(from, destination, body, (response: any) => {
+                        console.log('response', response);
+                    });
+                    break;
+                case ChallengeType.SMS: 
+                    this.webhooksService.sendSms(destination, body, (response: any) => {
+                        console.log('response', response);
+                    });
+                    break;
+                default:
+                    throw new Error(`Unhandled type: ${destinationType}`);
+            }
+
+            return res.status(200).json({status: 'ok'});
+        } catch (e) {
+            console.log('ERROR: ', e);
+            return res.status(500).send(e.message);
+        }
+    }
+
     // TODO: define a twilioPayload
     public async incomingSms(req: Request, res: Response) {
         const twilioPayload: TwilioPayload = req.body;
         const source = this.cleanSms(twilioPayload.To);
+        const from = twilioPayload.From;
         const body = twilioPayload.Body;
         
         try {
@@ -40,11 +77,15 @@ export class WebhooksController {
             const { destination, destinationType } = redirect;
 
             if (destinationType === ChallengeType.EMAIL) {
-                this.webhooksService.sendEmail(destination, body, () => {
+                this.webhooksService.sendEmail(from, destination, body, (response: any) => {
+                    console.log('response', response);
                     this.sendEmptyTwilioResponse(res);
                 });
             } else if (destinationType === ChallengeType.SMS) {
-                // send out as sms
+                this.webhooksService.sendSms(source, body, (response: any) => {
+                    console.log('response', response);
+                    this.sendEmptyTwilioResponse(res);
+                });
             } else if (destinationType === ChallengeType.NOTIFICATION) {
                 // send out as device notification
             } else {

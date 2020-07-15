@@ -153,6 +153,7 @@ createConnection().then((connection) => {
 
     // TODO: put in own redirector controller
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-sms`, webhooksController.incomingSms);
+    app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-email`, webhooksController.incomingEmail);
 
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);
