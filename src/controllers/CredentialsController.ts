@@ -1,14 +1,31 @@
 import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
+import * as yub from 'yub';
 
 import { CredentialsService } from "../services/CredentialsService";
+
+export interface YubVerifyResponse {
+    t: Date;
+    otp: string;
+    nonce: string;
+    sl: string;
+    status: 'OK' | 'BAD_OTP' | 'REPLAYED_OTP' ;
+    signatureVerified: boolean;
+    nonceVerified: boolean;
+    identity: string;
+    serial: number;
+    valid: boolean;
+}
 
 @boundClass
 export class CredentialsController {
     private readonly credentialsService: CredentialsService;
+    private readonly yubClient: any = yub;
 
     constructor(credentialService: CredentialsService) {
         this.credentialsService = credentialService;
+
+        this.yubClient.init('56223', 'D8aZKKSW2NsqspC0to7h/cPSZ7M=');
     }
 
     /**
@@ -36,9 +53,26 @@ export class CredentialsController {
 
     public async updateById(req: Request, res: Response) {
         const { id } = req.params;
+        let payload = req.body;
+
         console.log('update data', req.body);
         
         try {
+            // it might be yubikey
+            const { yubOtp } = payload;
+
+            if (yubOtp) {
+                // if yubikey, validate
+                this.yubClient.verify(yubOtp, function(err: any, data: YubVerifyResponse) {
+                    if (err) {
+                        throw new Error(`YUBIKEY ERROR: ${err.message}`);
+                    }
+                    
+                    const yubikeyIdentifier = data.identity;
+                    payload.yubikeyIdentifier = yubikeyIdentifier;            
+                });
+            }
+
             const updated = await this.credentialsService.updateById(id, req.body);
             return res.status(201).send({ credential: updated });
         } catch (e) {
@@ -47,7 +81,7 @@ export class CredentialsController {
     }
 
     public async login(req: Request, res: Response) {
-        const { email  } = req.body;
+        const { email } = req.body;
         if (!email) {
             console.log('bad inputs.');
             return res.status(500).json({ error: 'Bad inputs' });

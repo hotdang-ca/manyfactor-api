@@ -1,5 +1,6 @@
 import { getRepository } from 'typeorm';
 import { Challenge } from "../entity/Challenge";
+import { ChallengeType } from '../enums/ChallengeType';
 
 export class ChallengeService {
     constructor() {
@@ -25,7 +26,7 @@ export class ChallengeService {
     }
 
     public async getChallenge(principal: string, challenge: string): Promise<Challenge> {
-        const challengeResponse: Challenge = await getRepository(Challenge).findOne(
+        let challengeResponse: Challenge = await getRepository(Challenge).findOne(
             {
                 where: [
                     { challenge, destination: principal }
@@ -34,8 +35,26 @@ export class ChallengeService {
         );
 
         if (!challengeResponse) {
-            throw new Error('Failed Challenge Response');
+            console.log('Maybe it is yubiKey?');
+
+            // maybe it's a yubikey?
+            challengeResponse = await getRepository(Challenge).findOne(
+                {
+                    where: [
+                        {
+                            type: ChallengeType.YUBIKEYOTP,
+                            destination: principal
+                        }
+                    ]
+                }
+            );
+
+            if (!challengeResponse) {
+                throw new Error('Did not find this challenge.');
+            }
         }
+
+        console.log('Found a challenge: ', challengeResponse);
 
         return challengeResponse;
     }
@@ -44,6 +63,17 @@ export class ChallengeService {
         await getRepository(Challenge).delete(challenge.id);
         // TODO: we will remove the challenge, but we should log the event
         // TODO: remove, but based on the type
+    }
+
+    public async updateById(challengeId: string, updateData: Challenge): Promise<Challenge> {
+        const challenge = await getRepository(Challenge).findOne(challengeId);
+        if (!challenge) {
+            throw new Error("No such challenge");
+        }
+
+        getRepository(Challenge).merge(challenge, updateData);
+        const result = await getRepository(Challenge).save(challenge);
+        return result;
     }
 
     public async getByEmail(email: string): Promise<Challenge> {

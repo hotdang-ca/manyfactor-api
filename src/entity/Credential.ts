@@ -32,6 +32,12 @@ export class Credential {
     public sms?: string;
 
     /**
+     * A yubikey identifier
+     */
+    @Column({ nullable: true })
+    public yubikeyIdentifier?: string;
+
+    /**
      * A device ID, when device is a factor
      */
     @Column({ nullable: true })
