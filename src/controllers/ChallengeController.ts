@@ -2,18 +2,24 @@ import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
 import { hotp } from 'otplib';
 import * as Mailgun from 'mailgun-js';
+import * as yub from 'yub';
 
 import { ChallengeService } from "../services/ChallengeService";
 import { ChallengeType } from "../enums/ChallengeType";
+import { YubVerifyResponse } from "./CredentialsController";
+import { CredentialsService } from "../services/CredentialsService";
 
 @boundClass
 export class ChallengeController {
     private readonly challengeService: ChallengeService;
+    private readonly credentialsService: CredentialsService;
     private readonly mailgunApi: Mailgun.Mailgun;
     private readonly twilioClient: any;
+    private readonly yubClient: any = yub;
 
-    constructor(challengeService: ChallengeService) {
+    constructor(challengeService: ChallengeService, credentialsService: CredentialsService) {
         this.challengeService = challengeService;
+        this.credentialsService = credentialsService;
         
         this.mailgunApi = new Mailgun({
             apiKey: 'key-0c2e916be6b9ff6d2bc9edc4ae854236',
@@ -23,6 +29,8 @@ export class ChallengeController {
         this.twilioClient = require('twilio')('AC9af1a1d1e6cf90412707a5847ff031f1', 'bdc9dd0c55314f2a53fb83e568ac06a5', { 
             lazyLoading: true 
         });
+
+        this.yubClient.init('56223', 'D8aZKKSW2NsqspC0to7h/cPSZ7M=');
     }
 
     /**
@@ -31,16 +39,24 @@ export class ChallengeController {
     public async create(req: Request, res: Response) {
         try {
             // get a token to store
-            const [token, count] = this.getChallengeToken();
+            const [hotpOtp, count] = this.getChallengeToken();
             
             const challenge = await this.challengeService.create({
                 ...req.body,
-                challenge: token,
+                challenge: hotpOtp,
                 hotpCounter: count,
             });
 
             // send out challenge based on type
             switch (challenge.type) {
+                case ChallengeType.YUBIKEYOTP:
+                    // clear unnecessary challenge data
+                    await this.challengeService.updateById(challenge.id, {
+                        ...challenge,
+                        challenge: ChallengeType.YUBIKEYOTP,
+                        hotpCounter: 0,
+                    });
+                    return res.status(200).send({ status: 'ok' }); // TODO: of course, don't send the whole challenge...
                 case ChallengeType.EMAIL:
                     // TODO: refactor into own method
                     const emailData: Mailgun.messages.SendData = {
@@ -89,19 +105,43 @@ export class ChallengeController {
     }
 
     /**
-     * Validate a challenge
+     * Validate a HOTP challenge
      */
     public async validate(req: Request, res: Response) {
         try {
             const { challengeResponse, principal } = req.body;
+
             const challenge = await this.challengeService.getChallenge(principal, challengeResponse);
-            // based on type, validate
 
             if (!challenge) {
                 return res.status(400).json({ error: 'Failed challenge'});
             }
 
+            console.log('challeng', challenge);
+
             switch (challenge.type) {
+                case ChallengeType.YUBIKEYOTP:
+                    if (!req.body.yubotp) {
+                        throw new Error('Missing Yubikey OTP');
+                    }
+
+                    // we have an already-played yubikey otp in the database; compare against this user's credentials, and that it is valid.
+                    const validYubikeyChallenge = await this.validateYubiOtp(req.body.yubotp, challenge.destination);
+
+                    if (validYubikeyChallenge) {
+                        await this.challengeService.remove(challenge);
+
+                        return res.status(200).json({
+                            status: 'success',
+                            sub: challenge.sub,
+                            principal: challenge.destination,
+                        });
+                    } else {
+                        return res.status(401).json({
+                            status: 'failed',
+                            message: 'Yubikey identifiers did not match',
+                        });
+                    }
                 case ChallengeType.EMAIL:
                     const validEmailChallenge = this.validateHotp(challenge.challenge, challenge.hotpCounter);
                     if (validEmailChallenge) {
@@ -143,8 +183,8 @@ export class ChallengeController {
         const secret = 'KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD';
         const counter = Math.floor(Math.random() * 1000);
 
-        const token = hotp.generate(secret, counter);
-        return [token, counter];
+        const hotpToken = hotp.generate(secret, counter);
+        return [hotpToken, counter];
     }
 
     private validateHotp(token: string, counter: number): boolean {
@@ -152,5 +192,39 @@ export class ChallengeController {
         const isValid = hotp.check(token, secret, counter);
 
         return isValid;
+    }
+
+    private async validateYubiOtp(otp: string, destination: string): Promise<boolean> {
+        const validatePromise = new Promise<boolean>((resolve, _) => {
+            this.yubClient.verify(otp, async (err: any, data: YubVerifyResponse) => {
+                if (err) {
+                    console.log(`YUBIKEY VERIFY ERROR: An error: ${err.message}`);
+                    resolve(false);
+                    return;
+                }
+                
+                if (!(data.status === 'OK') || !data.signatureVerified || !data.valid) {
+                    console.log(`YUBIKEY VERIFY ERROR: bad key:`, data);
+                    resolve(false);
+                    return;
+                }
+
+                const cred = await this.credentialsService.getByEmail(destination);    
+                if (!cred.yubikeyIdentifier) {
+                    console.log('YUBIKEY VERIFY ERROR: no matching yubikey to credential');
+                    resolve(false);
+                    return;
+                }
+    
+                const isMatch = cred.yubikeyIdentifier === data.identity;    
+                if (!isMatch) {
+                    console.log('Yubikeys are not the same identity as we have stored.');
+                }
+                resolve(isMatch);
+            });
+        });
+        const result = await validatePromise;
+
+        return result;
     }
 }

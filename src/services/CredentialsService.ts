@@ -29,10 +29,7 @@ export class CredentialsService {
         }
 
         getRepository(Credential).merge(credential, updateData);
-
         const result = await getRepository(Credential).save(credential);
-        console.log('updated credential', result);
-
         return result;
     }
 
