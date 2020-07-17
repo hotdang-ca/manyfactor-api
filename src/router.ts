@@ -98,7 +98,7 @@ createConnection().then((connection) => {
     /**
      * Challenges, creating new challenges and verification
      */
-    const challengeController = new ChallengeController(challengeService);
+    const challengeController = new ChallengeController(challengeService, credentialsService);
 
     /**
      * Webhooks, handling incoming messages and sending to their destination
@@ -131,8 +131,9 @@ createConnection().then((connection) => {
 
     /**
      * Authenticated
+     * jwt.verify(),
      */
-    app.put(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, jwt.verify(), credentialsController.updateById);
+    app.put(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, credentialsController.updateById);
 
     /**
      * Unauthenticated
