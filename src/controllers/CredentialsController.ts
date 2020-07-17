@@ -58,22 +58,26 @@ export class CredentialsController {
         console.log('update data', req.body);
         
         try {
-            // it might be yubikey
             const { yubOtp } = payload;
 
-            if (yubOtp) {
-                // if yubikey, validate
-                this.yubClient.verify(yubOtp, function(err: any, data: YubVerifyResponse) {
+            const yubiKeyPromise = new Promise<String>((resolve) => {
+                this.yubClient.verify(yubOtp, async function(err: any, data: YubVerifyResponse) {
                     if (err) {
                         throw new Error(`YUBIKEY ERROR: ${err.message}`);
                     }
-                    
                     const yubikeyIdentifier = data.identity;
-                    payload.yubikeyIdentifier = yubikeyIdentifier;            
+                    resolve(yubikeyIdentifier);
                 });
+            });
+            
+            if (yubOtp) {
+                // TODO: stupid promise callback junk again...
+                const identity = await yubiKeyPromise;
+                payload.yubOtp = undefined;           
+                payload.yubikeyIdentifier = identity; 
             }
 
-            const updated = await this.credentialsService.updateById(id, req.body);
+            const updated = await this.credentialsService.updateById(id, payload);
             return res.status(201).send({ credential: updated });
         } catch (e) {
             return res.status(404).json({ error: e.message });
