@@ -9,6 +9,7 @@ import {
 } from "typeorm";
 import { Credential } from './Credential';
 import { Redirect } from "./Redirect";
+import { ChallengeType } from "../enums/ChallengeType";
 
 @Entity()
 export class User {
@@ -28,6 +29,16 @@ export class User {
     @OneToMany(type => Redirect, redirect => redirect.user)
     public redirects: Redirect[];
     
+    @Column({
+        default: ChallengeType.EMAIL,
+    })
+    public preferredLoginMethod: ChallengeType;
+
+    @Column({
+        nullable: true,
+    })
+    public additionalLoginMethod?: ChallengeType;
+
     @CreateDateColumn()
     public createdAt: Date;
 
