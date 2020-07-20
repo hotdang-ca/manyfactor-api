@@ -4,7 +4,6 @@ import {
     Entity,
     CreateDateColumn,
     UpdateDateColumn,
-    OneToOne,
     Index,
 } from "typeorm";
 

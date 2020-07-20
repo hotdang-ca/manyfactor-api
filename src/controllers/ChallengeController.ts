@@ -4,6 +4,8 @@ import { hotp } from 'otplib';
 import * as Mailgun from 'mailgun-js';
 import * as yub from 'yub';
 
+const { Fido2Lib } = require('fido2-lib');
+
 import { ChallengeService } from "../services/ChallengeService";
 import { ChallengeType } from "../enums/ChallengeType";
 import { YubVerifyResponse } from "./CredentialsController";
@@ -16,6 +18,7 @@ export class ChallengeController {
     private readonly mailgunApi: Mailgun.Mailgun;
     private readonly twilioClient: any;
     private readonly yubClient: any = yub;
+    private readonly f2l: any;
 
     constructor(challengeService: ChallengeService, credentialsService: CredentialsService) {
         this.challengeService = challengeService;
@@ -31,6 +34,19 @@ export class ChallengeController {
         });
 
         this.yubClient.init('56223', 'D8aZKKSW2NsqspC0to7h/cPSZ7M=');
+
+        this.f2l = new Fido2Lib({
+            timeout: 60,
+            rpId: `localhost`, // TODO: change to public-facing URL, eg, beta.manyfactor.io
+            rpName: `Manyfactor.io`,
+            rpIcon: `https://static.thenounproject.com/png/22802-200.png`,
+            challengeSize: 128,
+            attestation: 'none',
+            cryptoParams: [-7, -257],
+            authenticatorAttachment: 'platform',
+            authenticatorRequireResidentKey: false,
+            authenticatorUserVerification: 'required'
+        });
     }
 
     /**
@@ -176,6 +192,21 @@ export class ChallengeController {
         } catch (e) {
             return res.status(400).json({ error: e.message });
         }
+    }
+
+    public async getFido2Options(req: Request, res: Response) {
+        const { userId } = req.params;
+        // TODO: validate user?
+
+        let registrationOptions = await this.f2l.attestationOptions();
+        console.log('registrationOptoins', registrationOptions);
+
+        res.status(200).json({
+            ...registrationOptions,
+            user: {
+                id: userId,
+            }
+        });
     }
 
     // TODO: move to a separate controller
