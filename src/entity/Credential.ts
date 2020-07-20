@@ -43,6 +43,12 @@ export class Credential {
     @Column({ nullable: true })
     public deviceId?: string;
 
+    @Column({ nullable: true })
+    public publicKey?: string;
+
+    @Column({ nullable: true })
+    public fidoCounter?: string;
+
     // specify inverse side as a second parameter
     @OneToOne(type => User, user => user.credential) 
     user: User;
