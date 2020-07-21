@@ -10,6 +10,9 @@ RUN npm install
 COPY . /app
 
 RUN npm run ts:build
+
+ENV HOSTNAME=beta.manyfactor.io
+
 CMD node .
 
 EXPOSE 3001
