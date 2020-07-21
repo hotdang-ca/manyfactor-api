@@ -113,7 +113,6 @@ createConnection().then((connection) => {
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.getById);
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.listByUserId);
     app.post(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.create);
-    
     // a little bit of a filter, though we don't use :userId
     // TODO: actually use :userId
     app.delete(`${API_BASE}/${USERS_ENDPOINT}/:userId/redirects/:id`, redirectsController.delete);
@@ -134,13 +133,17 @@ createConnection().then((connection) => {
      * jwt.verify(),
      */
     app.put(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, credentialsController.updateById);
+    //TODO: ^^ put this in proper RESTful place
 
     /**
      * Unauthenticated
      */
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/new`, challengeController.create);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/validate`, jwt.issue(), challengeController.validate);
-    
+    app.get(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-options/:userId`, challengeController.getFido2EnrollmentOptions);
+    app.get(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-challenge/:challengeId`, challengeController.getFido2ChallengeOptions);
+    app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-challenge`, jwt.issue(), challengeController.validateFido2ChallengeResponse);
+
     /**
      * Redirects, all AUTHENTICATED
      * TODO: actually require authentication

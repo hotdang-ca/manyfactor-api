@@ -3,6 +3,7 @@ import { boundClass } from 'autobind-decorator'
 import * as yub from 'yub';
 
 import { CredentialsService } from "../services/CredentialsService";
+import { fidoResponseToCredentials } from "../utils/fido2-utils";
 
 export interface YubVerifyResponse {
     t: Date;
@@ -16,6 +17,12 @@ export interface YubVerifyResponse {
     serial: number;
     valid: boolean;
 }
+
+interface FIDOCredentials {
+    credentialId: string;
+    signCount: number;
+    publicKey: string;
+};
 
 @boundClass
 export class CredentialsController {
@@ -55,10 +62,10 @@ export class CredentialsController {
         const { id } = req.params;
         let payload = req.body;
 
-        console.log('update data', req.body);
+        // console.log('update data', req.body);
         
         try {
-            const { yubOtp } = payload;
+            const { yubOtp, fido2 } = payload;
 
             const yubiKeyPromise = new Promise<String>((resolve) => {
                 this.yubClient.verify(yubOtp, async function(err: any, data: YubVerifyResponse) {
@@ -70,16 +77,31 @@ export class CredentialsController {
                 });
             });
             
+            const fido2Promise = new Promise<FIDOCredentials>((resolve) => {
+                const [ credentialId, signCount, publicKey ] = fidoResponseToCredentials(fido2);
+                resolve({
+                    credentialId,
+                    signCount,
+                    publicKey,
+                });
+            });
+
+
             if (yubOtp) {
-                // TODO: stupid promise callback junk again...
                 const identity = await yubiKeyPromise;
                 payload.yubOtp = undefined;           
                 payload.yubikeyIdentifier = identity; 
+            } else if (fido2) {
+                const identity = await fido2Promise;
+                payload.fidoCredentialId = identity.credentialId;
+                payload.fidoPublicKey = identity.publicKey;
+                payload.fidoCounter = identity.signCount;
             }
 
             const updated = await this.credentialsService.updateById(id, payload);
-            return res.status(201).send({ credential: updated });
+            return res.status(201).json({ credential: updated });
         } catch (e) {
+            console.log('error', e);
             return res.status(404).json({ error: e.message });
         }
     }
