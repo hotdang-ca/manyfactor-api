@@ -3,4 +3,5 @@ export enum ChallengeType {
     SMS = 'sms',
     NOTIFICATION = 'notification',
     YUBIKEYOTP = 'yubikey-otp',
+    FIDO = 'fido',
 }

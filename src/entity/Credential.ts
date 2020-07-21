@@ -44,10 +44,13 @@ export class Credential {
     public deviceId?: string;
 
     @Column({ nullable: true })
-    public publicKey?: string;
+    public fidoCredentialId: string;
 
     @Column({ nullable: true })
-    public fidoCounter?: string;
+    public fidoCounter?: string; // todo: consider storing in a different table, linked by id
+    
+    @Column({ nullable: true })
+    public fidoPublicKey?: string;  // todo: consider storing in a different table, linked by id
 
     // specify inverse side as a second parameter
     @OneToOne(type => User, user => user.credential) 

@@ -25,7 +25,7 @@ export const fidoResponseToCredentials = (fido2Response: any): [string, number, 
     const decodedAttestationObject = cbor.decodeFirstSync(Buffer.from(fido2Response.response.attestationObject, 'base64'));
     const authenticatorData = parseAuthenticatorData(decodedAttestationObject.authData);
 
-    const credentialId = authenticatorData.attestedCredentialData.credentialId.toString('base64');
+    const credentialId = base64url.encode(authenticatorData.attestedCredentialData.credentialId);
     const publicKey = jwkToPem(authenticatorData.attestedCredentialData.publicKeyJwk);
     const signCount = authenticatorData.signCount;
 
@@ -36,6 +36,42 @@ export const fidoResponseToCredentials = (fido2Response: any): [string, number, 
     ];
 }
 
+export const valiateFido2ChallengeResponse = (challengeResponse: any): string => {
+    console.log('in validation. challengeResponse: ', challengeResponse);
+
+    const cData = base64url.decode(challengeResponse.response.clientDataJSON);
+
+    // const authData = Buffer.from(base64url.decode(challengeResponse.response.authenticatorData, 'base64');
+    // const sig = Buffer.from(challengeResponse.response.signature, 'base64');
+    const clientDataJson = JSON.parse(cData);
+
+    console.log('clientDataJson', clientDataJson);
+    // const authenticatorData = parseAuthenticatorData(authData);
+
+    //Step 11: Verify that the rpIdHash in authData is the SHA-256 hash of the
+    //RP ID expected by the Relying Party.
+    // if (!authenticatorData.rpIdHash.equals(sha256(hostname))) {
+    //     throw new Error("RPID hash does not match expected value: sha256(" + rpId + ")");
+    // }
+
+    //Step 12: Verify that the User Present bit of the flags in authData is set
+    // if ((authenticatorData.flags & 0b00000001) == 0) {
+    //     throw new Error("User Present bit was not set.");
+    // }
+
+    //Step 13: Verify that the User Verified bit of the flags in authData is set
+    // if ((authenticatorData.flags & 0b00000100) == 0) {
+    //     throw new Error("User Verified bit was not set.");
+    // }
+
+    // if (authenticatorData.extensionData) {
+    //     //We didn't request any extensions. If extensionData is defined, fail.
+    //     throw new Error("Received unexpected extension data");
+    // }
+
+    // const hash = sha256(cData);
+    return 'blah!';
+}
 
 const parseAuthenticatorData = (authData: any): any => {
     try {

@@ -10,6 +10,7 @@ import { ChallengeService } from "../services/ChallengeService";
 import { ChallengeType } from "../enums/ChallengeType";
 import { YubVerifyResponse } from "./CredentialsController";
 import { CredentialsService } from "../services/CredentialsService";
+import { valiateFido2ChallengeResponse } from "../utils/fido2-utils";
 
 @boundClass
 export class ChallengeController {
@@ -38,13 +39,13 @@ export class ChallengeController {
         this.yubClient.init('56223', 'D8aZKKSW2NsqspC0to7h/cPSZ7M=');
 
         const fido2LibOptions = {
-            timeout: 60,
+            timeout: 60 * 1000,
             rpId: `localhost`, // TODO: change to public-facing URL, eg, beta.manyfactor.io
             rpName: `Manyfactor.io`,
             attestation: 'direct',
             cryptoParams: [ -7 ],
             authenticatorAttachment: 'cross-platform',
-            authenticatorUserVerification: 'required'
+            authenticatorUserVerification: 'discouraged'
         };
         this.f2l = new Fido2Lib(fido2LibOptions);
     }
@@ -194,7 +195,7 @@ export class ChallengeController {
         }
     }
 
-    public async getFido2Options(req: Request, res: Response) {
+    public async getFido2EnrollmentOptions(req: Request, res: Response) {
         const { userId } = req.params;
         // TODO: validate user?
         
@@ -204,19 +205,81 @@ export class ChallengeController {
 
         // TODO: store the challenge... we'll have to verify later
         console.log(`FIDO2 CHALLENGE: ${b64encodedChallenge}`);
-        
+
         res.status(200).json({
             ...registrationOptions,
             challenge: b64encodedChallenge,
             user: {
                 id: userId,
-                name: userId,
+                name: userId, // this seems required
                 displayName: 'You',
             },
+            authenticatorSelectionCriteria: undefined,
             authenticatorSelection: {
-                authenticatorAttachment: 'cross-platform',
+                authenticatorAttachment: 'cross-platform', // TODO: make any type, or use 'platform' in a different endpoint
                 userVerification: 'discouraged',
             }
+        });
+    }
+
+    public async getFido2ChallengeOptions(req: Request, res: Response) {
+        const assertionOptions = await await this.f2l.assertionOptions();
+        var decoder = new TextDecoder('utf8');
+        var b64encodedChallenge = btoa(decoder.decode(assertionOptions.challenge));
+        
+        const { challengeId } = req.params;
+        const credentials = await this.credentialsService.getById(challengeId);
+
+        // insert a challenge
+        const challenge: any = {
+            challenge: credentials.fidoCredentialId,
+            destination: credentials.user.id,
+            sub: credentials.email,
+            type: ChallengeType.FIDO,
+            hotpCounter: 0,
+        };
+        await this.challengeService.create({
+            ...challenge,
+        });
+
+        return res.status(200).json({
+            publicKey: {
+                ...assertionOptions,
+                challenge: b64encodedChallenge,
+                 allowCredentials: [{ // if multiple keys, consider adding to the array
+                    id: credentials.fidoCredentialId,
+                    type: 'public-key',
+                    transports: ['usb', 'ble', 'nfc'], // optional
+                }],
+            }
+        });
+    }
+
+    public async validateFido2ChallengeResponse(req: Request, res: Response) {
+        const { challengeResponse, principal, sub } = req.body;        
+        // principal is userId attempting to login
+        // sub is their email address
+
+
+        // first, get credential data related to user
+        const challenge = await this.challengeService.getByChallengeId(challengeResponse.id);
+        // validation thingies
+        console.log('FOUND A CHALLENGE', challenge);
+
+        const credential = await this.credentialsService.getByEmail(sub);
+        console.log('FOUND A CREDENTIAL', credential);
+
+        if (!credential.fidoPublicKey)
+            throw new Error("Could not read stored credential public key");
+
+        const blah = valiateFido2ChallengeResponse(challengeResponse);
+        
+        await this.challengeService.remove(challenge);
+
+        return res.status(200).json({
+            status: 'success',
+            sub: challenge.sub,
+            principal: challenge.destination,
         });
     }
 
