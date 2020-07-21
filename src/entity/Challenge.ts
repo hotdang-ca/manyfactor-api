@@ -4,7 +4,6 @@ import {
     Entity,
     CreateDateColumn,
     UpdateDateColumn,
-    OneToOne,
     Index,
 } from "typeorm";
 
@@ -23,6 +22,7 @@ export class Challenge {
      * The destination for the challenge type.
      * If SMS, the number,
      * If EMAIL, the email address
+     * If FIDO, the email address
      * If NOTIFICATION, the deviceId
      */
     @Column()

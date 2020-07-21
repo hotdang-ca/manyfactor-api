@@ -54,7 +54,7 @@ export class ChallengeService {
             }
         }
 
-        console.log('Found a challenge: ', challengeResponse);
+        // console.log('Found a challenge: ', challengeResponse);
 
         return challengeResponse;
     }
@@ -81,6 +81,25 @@ export class ChallengeService {
             {
                 where: [
                     { destination: email }
+                ],
+            },
+        );
+
+        if (!challenge) {
+            throw new Error('Failed Challenge Response');
+        }
+
+        return challenge;
+    }
+
+    public async getByChallengeId(challengeId: string): Promise<Challenge> {
+        const challenge: Challenge = await getRepository(Challenge).findOneOrFail(
+            {
+                where: [
+                    {
+                        challenge: challengeId,
+                        type: ChallengeType.FIDO,
+                    },
                 ],
             },
         );
