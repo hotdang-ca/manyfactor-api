@@ -62,7 +62,7 @@ export class CredentialsController {
         const { id } = req.params;
         let payload = req.body;
 
-        console.log('update data', req.body);
+        // console.log('update data', req.body);
         
         try {
             const { yubOtp, fido2 } = payload;
