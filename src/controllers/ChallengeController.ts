@@ -40,7 +40,7 @@ export class ChallengeController {
 
         const fido2LibOptions = {
             timeout: 60 * 1000,
-            rpId: `localhost`, // TODO: change to public-facing URL, eg, beta.manyfactor.io
+            rpId: process.env.HOSTNAME || 'localhost', // TODO: change to public-facing URL, eg, beta.manyfactor.io
             rpName: `Manyfactor.io`,
             attestation: 'direct',
             cryptoParams: [ -7 ],
