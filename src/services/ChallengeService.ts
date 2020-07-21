@@ -54,7 +54,7 @@ export class ChallengeService {
             }
         }
 
-        console.log('Found a challenge: ', challengeResponse);
+        // console.log('Found a challenge: ', challengeResponse);
 
         return challengeResponse;
     }

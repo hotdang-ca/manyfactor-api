@@ -2,6 +2,11 @@ const jwkToPem = require('jwk-to-pem');
 const cbor = require('cbor');
 import base64url from 'base64url';
 const url = require('url');
+const crypto = require('crypto');
+// const jwt = require('jsonwebtoken');
+
+const hostname = process.env.HOSTNAME || "localhost";
+// const jwt_secret = process.env.JWT_SECRET || "defaultsecret";
 
 export const fidoResponseToCredentials = (fido2Response: any): [string, number, string] => {
     if (!fido2Response.id)
@@ -17,7 +22,7 @@ export const fidoResponseToCredentials = (fido2Response: any): [string, number, 
     const clientDataObj = JSON.parse(clientJsonDecoded);
     const challenge = clientDataObj.challenge;
 
-    console.log(`FIDO2 CHALLENGE RESPONSE: ${challenge}`);
+    // console.log(`FIDO2 CHALLENGE RESPONSE: ${challenge}`);
 
     // TODO: validate clientDataObj for claims of authenticity and challenge
     // FOR NOW, WE ARE ACCEPTING ALL CHALLENGES
@@ -37,21 +42,28 @@ export const fidoResponseToCredentials = (fido2Response: any): [string, number, 
 }
 
 export const valiateFido2ChallengeResponse = (challengeResponse: any): string => {
-    console.log('in validation. challengeResponse: ', challengeResponse);
+    // console.log('in validation. challengeResponse: ', challengeResponse);
 
     const cData = base64url.decode(challengeResponse.response.clientDataJSON);
 
-    // const authData = Buffer.from(base64url.decode(challengeResponse.response.authenticatorData, 'base64');
-    // const sig = Buffer.from(challengeResponse.response.signature, 'base64');
+    // TODO: decode/encode may not be required.
+    const authData = Buffer.from(base64url.decode(challengeResponse.response.authenticatorData), 'base64');
+    const sig = Buffer.from(base64url.decode(challengeResponse.response.signature), 'base64');
     const clientDataJson = JSON.parse(cData);
 
-    console.log('clientDataJson', clientDataJson);
-    // const authenticatorData = parseAuthenticatorData(authData);
+    // console.log('clientDataJson', clientDataJson);
+    // console.log('authData', authData);
+    // console.log('sig', sig);
 
-    //Step 11: Verify that the rpIdHash in authData is the SHA-256 hash of the
-    //RP ID expected by the Relying Party.
+    validateClientData(clientDataJson, "webauthn.get");
+
+    const authenticatorData = parseAuthenticatorData(authData);
+    // console.log('authenticatorData', authenticatorData);
+
+    // Step 11: Verify that the rpIdHash in authData is the SHA-256 hash of the
+    // RP ID expected by the Relying Party.
     // if (!authenticatorData.rpIdHash.equals(sha256(hostname))) {
-    //     throw new Error("RPID hash does not match expected value: sha256(" + rpId + ")");
+    //     throw new Error("RPID hash does not match expected value");
     // }
 
     //Step 12: Verify that the User Present bit of the flags in authData is set
@@ -59,18 +71,18 @@ export const valiateFido2ChallengeResponse = (challengeResponse: any): string =>
     //     throw new Error("User Present bit was not set.");
     // }
 
-    //Step 13: Verify that the User Verified bit of the flags in authData is set
+    // Step 13: Verify that the User Verified bit of the flags in authData is set
     // if ((authenticatorData.flags & 0b00000100) == 0) {
     //     throw new Error("User Verified bit was not set.");
     // }
 
-    // if (authenticatorData.extensionData) {
-    //     //We didn't request any extensions. If extensionData is defined, fail.
-    //     throw new Error("Received unexpected extension data");
-    // }
+    if (authenticatorData.extensionData) {
+        //We didn't request any extensions. If extensionData is defined, fail.
+        throw new Error("Received unexpected extension data");
+    }
 
-    // const hash = sha256(cData);
-    return 'blah!';
+    const hash = sha256(cData);
+    return hash;
 }
 
 const parseAuthenticatorData = (authData: any): any => {
@@ -148,23 +160,23 @@ const coseToJwk = (cose: any) => {
 }
 
 const validateClientData = (clientData: any, type: string) => {
-    // if (clientData.type !== type)
-    //     throw new Error("collectedClientData type was expected to be " + type);
+    if (clientData.type !== type)
+        throw new Error("collectedClientData type was expected to be " + type);
 
-    // // Does origin exist?
-    // let origin;
-    // try {
-    //     origin = url.parse(clientData.origin);
-    // } catch (e) {
-    //     throw new Error("Invalid origin in collectedClientData");
-    // }
+    // Does origin exist?
+    let origin;
+    try {
+        origin = url.parse(clientData.origin);
+    } catch (e) {
+        throw new Error("Invalid origin in collectedClientData");
+    }
 
     // // Is host us?
-    // if (origin.hostname !== hostname)
-    //     throw new Error("Invalid origin in collectedClientData. Expected hostname " + hostname);
+    if (origin.hostname !== hostname)
+        throw new Error("Invalid origin in collectedClientData. Expected hostname " + hostname);
 
-    // if (hostname !== "localhost" && origin.protocol !== "https:")
-    //     throw new Error("Invalid origin in collectedClientData. Expected HTTPS protocol.");
+    if (hostname !== "localhost" && origin.protocol !== "https:")
+        throw new Error("Invalid origin in collectedClientData. Expected HTTPS protocol.");
 
     // let decodedChallenge;
     // try {
@@ -172,4 +184,10 @@ const validateClientData = (clientData: any, type: string) => {
     // } catch (err) {
     //     throw new Error("Invalid challenge in collectedClientData");
     // }
+};
+
+const sha256 = (data: any) => {
+    const hash = crypto.createHash('sha256');
+    hash.update(data);
+    return hash.digest();
 };

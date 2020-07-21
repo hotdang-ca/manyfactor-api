@@ -204,7 +204,7 @@ export class ChallengeController {
         var b64encodedChallenge = btoa(decoder.decode(registrationOptions.challenge));
 
         // TODO: store the challenge... we'll have to verify later
-        console.log(`FIDO2 CHALLENGE: ${b64encodedChallenge}`);
+        // console.log(`FIDO2 CHALLENGE: ${b64encodedChallenge}`);
 
         res.status(200).json({
             ...registrationOptions,
@@ -257,23 +257,15 @@ export class ChallengeController {
 
     public async validateFido2ChallengeResponse(req: Request, res: Response) {
         const { challengeResponse, principal, sub } = req.body;        
-        // principal is userId attempting to login
-        // sub is their email address
-
-
-        // first, get credential data related to user
         const challenge = await this.challengeService.getByChallengeId(challengeResponse.id);
-        // validation thingies
-        console.log('FOUND A CHALLENGE', challenge);
+        // TODO: validation thingies
 
-        const credential = await this.credentialsService.getByEmail(sub);
-        console.log('FOUND A CREDENTIAL', credential);
-
+        const credential = await this.credentialsService.getByEmail(principal);
         if (!credential.fidoPublicKey)
             throw new Error("Could not read stored credential public key");
 
-        const blah = valiateFido2ChallengeResponse(challengeResponse);
-        
+        const hash = valiateFido2ChallengeResponse(challengeResponse);
+
         await this.challengeService.remove(challenge);
 
         return res.status(200).json({
