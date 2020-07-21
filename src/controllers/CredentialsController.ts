@@ -93,11 +93,9 @@ export class CredentialsController {
                 payload.yubikeyIdentifier = identity; 
             } else if (fido2) {
                 const identity = await fido2Promise;
-                console.log('identity: ', identity);
-                // TODO: store identity, get updated credential and return
-
-                // Don't actually return here... update, and return normally
-                return res.status(200).json({ credential: {} });
+                payload.fidoCredentialId = identity.credentialId;
+                payload.fidoPublicKey = identity.publicKey;
+                payload.fidoCounter = identity.signCount;
             }
 
             const updated = await this.credentialsService.updateById(id, payload);

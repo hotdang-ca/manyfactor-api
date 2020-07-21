@@ -14,7 +14,9 @@ export class CredentialsService {
     }
 
     public async getById(credentialId: string): Promise<Credential> {
-        const credential: Credential = await getRepository(Credential).findOne(credentialId);
+        const credential: Credential = await getRepository(Credential)
+            .findOneOrFail(credentialId, { relations: [ 'user' ]});
+
         if (!credential) {
             throw new Error("No such credential.");
         }

@@ -92,6 +92,25 @@ export class ChallengeService {
         return challenge;
     }
 
+    public async getByChallengeId(challengeId: string): Promise<Challenge> {
+        const challenge: Challenge = await getRepository(Challenge).findOneOrFail(
+            {
+                where: [
+                    {
+                        challenge: challengeId,
+                        type: ChallengeType.FIDO,
+                    },
+                ],
+            },
+        );
+
+        if (!challenge) {
+            throw new Error('Failed Challenge Response');
+        }
+
+        return challenge;
+    }
+
     public async getBySMS(sms: string): Promise<Challenge> {
         const challenge: Challenge = await getRepository(Challenge).findOne(
             {
