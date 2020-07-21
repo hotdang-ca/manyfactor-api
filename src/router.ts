@@ -133,6 +133,7 @@ createConnection().then((connection) => {
      * jwt.verify(),
      */
     app.put(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, credentialsController.updateById);
+    //TODO: ^^ put this in proper RESTful place
 
     /**
      * Unauthenticated
@@ -140,7 +141,7 @@ createConnection().then((connection) => {
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/new`, challengeController.create);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/validate`, jwt.issue(), challengeController.validate);
     app.get(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-options/:userId`, challengeController.getFido2Options);
-    
+
     /**
      * Redirects, all AUTHENTICATED
      * TODO: actually require authentication

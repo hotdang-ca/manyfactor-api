@@ -19,6 +19,8 @@ export class ChallengeController {
     private readonly twilioClient: any;
     private readonly yubClient: any = yub;
     private readonly f2l: any;
+    
+    private challengeBuffer = new Map();
 
     constructor(challengeService: ChallengeService, credentialsService: CredentialsService) {
         this.challengeService = challengeService;
@@ -35,18 +37,16 @@ export class ChallengeController {
 
         this.yubClient.init('56223', 'D8aZKKSW2NsqspC0to7h/cPSZ7M=');
 
-        this.f2l = new Fido2Lib({
+        const fido2LibOptions = {
             timeout: 60,
             rpId: `localhost`, // TODO: change to public-facing URL, eg, beta.manyfactor.io
             rpName: `Manyfactor.io`,
-            rpIcon: `https://static.thenounproject.com/png/22802-200.png`,
-            challengeSize: 128,
-            attestation: 'none',
-            cryptoParams: [-7, -257],
-            authenticatorAttachment: 'platform',
-            authenticatorRequireResidentKey: false,
+            attestation: 'direct',
+            cryptoParams: [ -7 ],
+            authenticatorAttachment: 'cross-platform',
             authenticatorUserVerification: 'required'
-        });
+        };
+        this.f2l = new Fido2Lib(fido2LibOptions);
     }
 
     /**
@@ -197,14 +197,25 @@ export class ChallengeController {
     public async getFido2Options(req: Request, res: Response) {
         const { userId } = req.params;
         // TODO: validate user?
-
+        
         let registrationOptions = await this.f2l.attestationOptions();
-        console.log('registrationOptoins', registrationOptions);
+        var decoder = new TextDecoder('utf8');
+        var b64encodedChallenge = btoa(decoder.decode(registrationOptions.challenge));
 
+        // TODO: store the challenge... we'll have to verify later
+        console.log(`FIDO2 CHALLENGE: ${b64encodedChallenge}`);
+        
         res.status(200).json({
             ...registrationOptions,
+            challenge: b64encodedChallenge,
             user: {
                 id: userId,
+                name: userId,
+                displayName: 'You',
+            },
+            authenticatorSelection: {
+                authenticatorAttachment: 'cross-platform',
+                userVerification: 'discouraged',
             }
         });
     }
