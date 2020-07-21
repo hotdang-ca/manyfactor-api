@@ -4,6 +4,8 @@ import { hotp } from 'otplib';
 import * as Mailgun from 'mailgun-js';
 import * as yub from 'yub';
 
+var TextDecoder = require("util").TextDecoder;
+
 const { Fido2Lib } = require('fido2-lib');
 
 import { ChallengeService } from "../services/ChallengeService";
