@@ -39,6 +39,9 @@ export class WebhooksController {
         const smtpPayload: SmtpPayload = req.body;
         const { to, from, body } = smtpPayload;
 
+        console.log(to);
+        console.log(from);
+        
         try {
             const regex = /([a-zA-Z0-9+._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/;
 
