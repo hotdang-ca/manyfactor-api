@@ -41,6 +41,7 @@ export class WebhooksController {
 
         console.log(to);
         console.log(from);
+        console.log(body);
         
         try {
             const regex = /([a-zA-Z0-9+._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/;
