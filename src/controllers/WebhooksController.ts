@@ -40,7 +40,11 @@ export class WebhooksController {
         const { to, from, body } = smtpPayload;
 
         try {
-            const redirect = await this.redirectsService.getByIncomingEmail(to);
+            const regex = /([a-zA-Z0-9+._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/;
+
+            const sanitizedToAddress = regex.exec(to)[0];
+            
+            const redirect = await this.redirectsService.getByIncomingEmail(sanitizedToAddress);
             const { destination, destinationType } = redirect;
 
             switch (destinationType) {
