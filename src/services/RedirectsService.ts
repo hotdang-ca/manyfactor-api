@@ -1,10 +1,20 @@
 import { getRepository } from 'typeorm';
+import * as Mailgun from 'mailgun-js';
+
 import { Redirect } from '../entity/Redirect';
 import { ChallengeType } from '../enums/ChallengeType';
 
+
 export class RedirectsService {
+    private readonly mailgunApi: Mailgun.Mailgun;
+
     constructor() {
         console.log('Redirects Service created.');
+
+        this.mailgunApi = new Mailgun({
+            apiKey: 'key-0c2e916be6b9ff6d2bc9edc4ae854236',
+            domain: 'mg.hotdang.ca',
+        });
     }
 
     public async create(createData: Redirect): Promise<Redirect> {
@@ -73,5 +83,16 @@ export class RedirectsService {
         }
 
         return redirect;
+    }
+
+    public async requestNumber(userId: string, region: string): Promise<void> {
+        const data = {
+            from: 'Manyfactor.io <manyfactor@mg.hotdang.ca>',
+            to: 'james@hotdang.ca',
+            subject: `SMS Request from User on ManyFactor.io `,
+            text: `UserId: [${userId}], Region: ${region}`,
+        };
+
+        await this.mailgunApi.messages().send(data, function (error: Mailgun.Error, body: Mailgun.messages.SendResponse) {});
     }
 }
