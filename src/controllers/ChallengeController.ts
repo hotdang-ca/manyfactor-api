@@ -31,7 +31,7 @@ export class ChallengeController {
         
         this.mailgunApi = new Mailgun({
             apiKey: '***REMOVED***',
-            domain: 'mg.hotdang.ca',
+            domain: 'mg.manyfactor.io',
         });
 
         this.twilioClient = require('twilio')('***REMOVED***', '***REMOVED***', { 
@@ -79,7 +79,7 @@ export class ChallengeController {
                 case ChallengeType.EMAIL:
                     // TODO: refactor into own method
                     const emailData: Mailgun.messages.SendData = {
-                        from: 'Manyfactor.io <manyfactor@mg.hotdang.ca>',
+                        from: 'Manyfactor.io <manyfactor@mg.manyfactor.io>',
                         to: challenge.destination,
                         subject: 'Your Manyfactor.io One Time Password',
                         text: `${challenge.challenge} is your Manyfactor.io One Time Password`,
