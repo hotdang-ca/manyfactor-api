@@ -12,6 +12,7 @@ import { CredentialsService } from './services/CredentialsService';
 import { ChallengeService } from './services/ChallengeService';
 import { RedirectsService } from './services/RedirectsService';
 import { WebhooksService } from './services/WebhooksService';
+import { InMemoryStoreService } from './services/InMemoryStoreService';
 
 import { UsersController } from './controllers/UsersController';
 import { UsersService } from './services/UsersService';
@@ -33,6 +34,7 @@ const credentialsService = new CredentialsService();
 const challengeService = new ChallengeService();
 const redirectsService = new RedirectsService();
 const webhooksService = new WebhooksService();
+const inMemoryStoreService = new InMemoryStoreService();
 
 const jwt = new JWTExpress(
     'manyfactor-io',
@@ -103,7 +105,7 @@ createConnection().then((connection) => {
     /**
      * Webhooks, handling incoming messages and sending to their destination
      */
-    const webhooksController = new WebhooksController(webhooksService, usersService, redirectsService);
+    const webhooksController = new WebhooksController(webhooksService, usersService, redirectsService, inMemoryStoreService);
 
     /**
      * Authenticated
@@ -159,6 +161,11 @@ createConnection().then((connection) => {
     // TODO: put in own redirector controller
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-sms`, webhooksController.incomingSms);
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-email`, webhooksController.incomingEmail);
+
+    // TODO: maybe a separate endpoing
+    app.get(`${API_BASE}/${WEBHOOKS_ENDPOINT}/`, jwt.verify(), webhooksController.list);
+    app.get(`${API_BASE}/${WEBHOOKS_ENDPOINT}/:id`, jwt.verify(), webhooksController.getById);
+    app.delete(`${API_BASE}/${WEBHOOKS_ENDPOINT}/:id`, jwt.verify(), webhooksController.deleteById);
 
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);

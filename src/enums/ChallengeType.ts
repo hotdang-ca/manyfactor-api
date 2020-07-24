@@ -1,4 +1,5 @@
 export enum ChallengeType {
+    KEEP = 'keep',
     EMAIL = 'email',
     SMS = 'sms',
     NOTIFICATION = 'notification',

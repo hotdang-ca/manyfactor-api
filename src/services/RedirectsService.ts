@@ -13,7 +13,7 @@ export class RedirectsService {
 
         this.mailgunApi = new Mailgun({
             apiKey: '***REMOVED***',
-            domain: 'mg.hotdang.ca',
+            domain: 'mg.manyfactor.io',
         });
     }
 
@@ -33,7 +33,7 @@ export class RedirectsService {
     }
 
     public async removeById(id: string): Promise<void> {
-        const result = await getRepository(Redirect).delete(id);
+        await getRepository(Redirect).delete(id);
     }
 
     public async updateById(redirectId: string, updateData: Redirect): Promise<Redirect> {
@@ -87,7 +87,7 @@ export class RedirectsService {
 
     public async requestNumber(userId: string, region: string): Promise<void> {
         const data = {
-            from: 'Manyfactor.io <manyfactor@mg.hotdang.ca>',
+            from: 'Manyfactor.io <manyfactor@mg.manyfactor.io>',
             to: 'james@hotdang.ca',
             subject: `SMS Request from User on ManyFactor.io `,
             text: `UserId: [${userId}], Region: ${region}`,

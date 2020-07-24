@@ -5,6 +5,9 @@ import { UsersService } from '../services/UsersService';
 import { RedirectsService } from '../services/RedirectsService';
 import { ChallengeType } from "../enums/ChallengeType";
 import { WebhooksService } from "../services/WebhooksService";
+import { InMemoryStoreService } from "../services/InMemoryStoreService";
+import { EntityRepository } from "typeorm";
+import twilio = require("twilio");
 
 interface TwilioPayload {
     To: string;
@@ -23,16 +26,25 @@ export class WebhooksController {
     private readonly webhooksService: WebhooksService;
     private readonly usersService: UsersService;
     private readonly redirectsService: RedirectsService;
-    private readonly twilioClient: any;
+    private readonly inMemoryStoreService: InMemoryStoreService;
     
-    constructor(webhooksService: WebhooksService, usersService: UsersService, redirectsService: RedirectsService) {
+    constructor(webhooksService: WebhooksService, usersService: UsersService, redirectsService: RedirectsService, inMemoryStoreService: InMemoryStoreService) {
         this.usersService = usersService;
         this.redirectsService = redirectsService;
         this.webhooksService = webhooksService;
+        this.inMemoryStoreService = inMemoryStoreService;
+    }
 
-        this.twilioClient = require('twilio')('***REMOVED***', '***REMOVED***', { 
-            lazyLoading: true 
-        });
+    public async list(req: Request, res: Response) {
+        return res.status(200).json(this.inMemoryStoreService.getAllMemories());
+    }
+
+    public async getById(req: Request, res: Response) {
+        return res.status(200).json(this.inMemoryStoreService.getMemory(req.params.id));
+    }
+
+    public async deleteById(req: Request, res: Response) {
+        return res.status(204).json(this.inMemoryStoreService.deleteMemory(req.params.id));
     }
 
     public async incomingEmail(req: Request, res: Response) {
@@ -43,9 +55,14 @@ export class WebhooksController {
             const regex = /([a-zA-Z0-9+._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/;
 
             const sanitizedToAddress = regex.exec(to)[0];
-            
+            if (!sanitizedToAddress) {
+                return res.status(500).json({ error: 'Doesn\'t appear to be an email.' })
+            }
+
             const redirect = await this.redirectsService.getByIncomingEmail(sanitizedToAddress);
-            const { destination, destinationType } = redirect;
+            const { id, destination, destinationType } = redirect;
+            
+            this.inMemoryStoreService.storeMemory(id, { from, body });
 
             switch (destinationType) {
                 case ChallengeType.EMAIL:
@@ -58,8 +75,11 @@ export class WebhooksController {
                         console.log('response', response);
                     });
                     break;
+                case ChallengeType.KEEP:
+                    // We are just going to store it in memory (see this.inMemoryStoreService)
+                    break;
                 default:
-                    throw new Error(`Unhandled type: ${destinationType}`);
+                    return res.status(500).json({ error: `Unhandled type: ${destinationType}` })
             }
 
             return res.status(200).json({status: 'ok'});
@@ -72,26 +92,39 @@ export class WebhooksController {
     // TODO: define a twilioPayload
     public async incomingSms(req: Request, res: Response) {
         const twilioPayload: TwilioPayload = req.body;
+
+        if (!twilioPayload.To || !twilioPayload.From || !twilioPayload.Body) {
+            return res.status(500).json({ error: `Doesn\'t appear to be a Twilio message`});
+        }
+
+        
         const source = this.cleanSms(twilioPayload.To);
+
+        if (!source) {
+            return res.status(500).json({ error: 'Issue parsing which Twilio Number was used.'});
+        }
+
         const from = twilioPayload.From;
         const body = twilioPayload.Body;
         
         try {
             const redirect = await this.redirectsService.getByIncomingSms(source);
-            const { destination, destinationType } = redirect;
 
+            const { id, destination, destinationType } = redirect;
+            this.inMemoryStoreService.storeMemory(id, { from, body });
+            
             if (destinationType === ChallengeType.EMAIL) {
                 this.webhooksService.sendEmail(from, destination, body, (response: any) => {
-                    console.log('response', response);
                     this.sendEmptyTwilioResponse(res);
                 });
             } else if (destinationType === ChallengeType.SMS) {
                 this.webhooksService.sendSms(source, body, (response: any) => {
-                    console.log('response', response);
                     this.sendEmptyTwilioResponse(res);
                 });
             } else if (destinationType === ChallengeType.NOTIFICATION) {
                 // send out as device notification
+            } else if (destinationType === ChallengeType.KEEP) {
+                // do nothing, we'll just keep it on the server
             } else {
                 throw new Error(`Unhandled type: ${destinationType}`);                
             }

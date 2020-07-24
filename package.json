@@ -21,6 +21,7 @@
   "dependencies": {
     "@types/otplib": "^10.0.0",
     "@types/twilio": "^2.11.0",
+    "@types/uuid": "^8.0.0",
     "base64url": "^3.0.1",
     "bcrypt-node": "^0.1.0",
     "body-parser": "^1.19.0",
@@ -36,6 +37,7 @@
     "reflect-metadata": "^0.1.13",
     "twilio": "^3.48.0",
     "typeorm": "^0.2.22",
+    "uuid": "^8.2.0",
     "yub": "^0.11.1"
   },
   "devDependencies": {
