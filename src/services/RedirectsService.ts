@@ -13,7 +13,7 @@ export class RedirectsService {
 
         this.mailgunApi = new Mailgun({
             apiKey: 'key-0c2e916be6b9ff6d2bc9edc4ae854236',
-            domain: 'mg.hotdang.ca',
+            domain: 'mg.manyfactor.io',
         });
     }
 
@@ -87,7 +87,7 @@ export class RedirectsService {
 
     public async requestNumber(userId: string, region: string): Promise<void> {
         const data = {
-            from: 'Manyfactor.io <manyfactor@mg.hotdang.ca>',
+            from: 'Manyfactor.io <manyfactor@mg.manyfactor.io>',
             to: 'james@hotdang.ca',
             subject: `SMS Request from User on ManyFactor.io `,
             text: `UserId: [${userId}], Region: ${region}`,
