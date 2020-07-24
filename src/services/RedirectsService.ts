@@ -33,7 +33,7 @@ export class RedirectsService {
     }
 
     public async removeById(id: string): Promise<void> {
-        const result = await getRepository(Redirect).delete(id);
+        await getRepository(Redirect).delete(id);
     }
 
     public async updateById(redirectId: string, updateData: Redirect): Promise<Redirect> {

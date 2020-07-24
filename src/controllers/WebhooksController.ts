@@ -75,6 +75,9 @@ export class WebhooksController {
                         console.log('response', response);
                     });
                     break;
+                case ChallengeType.KEEP:
+                    // We are just going to store it in memory (see this.inMemoryStoreService)
+                    break;
                 default:
                     return res.status(500).json({ error: `Unhandled type: ${destinationType}` })
             }
@@ -120,6 +123,8 @@ export class WebhooksController {
                 });
             } else if (destinationType === ChallengeType.NOTIFICATION) {
                 // send out as device notification
+            } else if (destinationType === ChallengeType.KEEP) {
+                // do nothing, we'll just keep it on the server
             } else {
                 throw new Error(`Unhandled type: ${destinationType}`);                
             }
