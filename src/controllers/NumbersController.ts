@@ -24,14 +24,18 @@ export class NumbersController {
 
     public async purchase(req: Request, res: Response) {
         const { phoneNumber } = req.params;
-        const purchaseRecord = await this.numbersService.purchase(phoneNumber);
+        const { sub } = req.jwt as any;
 
+        const purchaseRecord = await this.numbersService.purchase(phoneNumber, sub);
         return res.status(200).json(purchaseRecord);
     }
 
     public async release(req: Request, res: Response) {
         const { phoneNumber } = req.params;
-        const releaseRecord = await this.numbersService.release(phoneNumber);
+        const { sub } = req.jwt as any;
+
+        // TODO: consider holding on to the number for re-use
+        const releaseRecord = await this.numbersService.release(phoneNumber, sub);
         
         const result = {
             deleted: releaseRecord,

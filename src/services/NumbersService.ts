@@ -1,3 +1,5 @@
+import { getRepository } from "typeorm";
+import { PhoneNumber } from "../entity/PhoneNumber";
 
 
 enum CountryCodes {
@@ -13,6 +15,11 @@ interface TwilioSearchOptions {
     limit: number;
     areaCode?: number;
     capabilities: TwilioNumberCapabilities,
+}
+
+interface TwilioCreatedNumber {
+    sid: string;
+    phoneNumber: string;
 }
 
 export class NumbersService {
@@ -51,21 +58,30 @@ export class NumbersService {
             });
     }
 
-    public async purchase(phoneNumber: string) {
+    public async purchase(number: string, sub: string) {
+        if (!sub) {
+            throw new Error('No subscriber for number.');
+        }
+
         // provision number
         return this.twilioClient.incomingPhoneNumbers
-            .create({phoneNumber })
-            .then((incoming_phone_number: any) => {
-                const { sid } = incoming_phone_number;
+            .create({ phoneNumber: number })
+            .then(async (incoming_phone_number: TwilioCreatedNumber) => {
+                const { sid, phoneNumber } = incoming_phone_number;
                 // set up webhook on the number
-                
-                // TODO: we should store userId and sid
+                const createData: any = {
+                    sid,
+                    user: sub,
+                    phoneNumber,
+                };
+
+                const created = await getRepository(PhoneNumber).create(createData);
+                await getRepository(PhoneNumber).save(created);
 
                 return this.twilioClient.incomingPhoneNumbers(sid)
                     .update({
                         smsUrl: 'https://beta.manyfactor.io/api/webhooks/incoming-sms',
                     }).then((updatedPhoneNumber: any) => {
-                        console.log('updated resource', updatedPhoneNumber);
                         return updatedPhoneNumber;
                     }).catch((err: any) => {
                         console.log('TWILIO ERROR', err);
@@ -76,11 +92,28 @@ export class NumbersService {
             });        
     }
 
-    public async release(phoneNumber: string) {
+    public async release(phoneNumber: string, sub: string) {
         // need SID
-        const sid = 'PN869d7aec6449bffb5ae8a8e01fb204a7';
+
+        // TODO: check that this number isn't used in any redirects
+        const number = await getRepository(PhoneNumber).findOneOrFail({
+            where: [
+                { 
+                    phoneNumber,
+                    user: sub,
+                }
+            ]
+        });
+
+        const { sid } = number;
+
         try {
-            return await this.twilioClient.incomingPhoneNumbers(sid).remove();
+            const result = await this.twilioClient.incomingPhoneNumbers(sid).remove();
+            if (result) {
+                await getRepository(PhoneNumber).delete(number.id);
+            }
+
+            return result;
         } catch (e) {
             return false;
         }

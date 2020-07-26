@@ -10,6 +10,7 @@ import {
 import { Credential } from './Credential';
 import { Redirect } from "./Redirect";
 import { ChallengeType } from "../enums/ChallengeType";
+import { PhoneNumber } from "./PhoneNumber";
 
 @Entity()
 export class User {
@@ -28,6 +29,12 @@ export class User {
 
     @OneToMany(type => Redirect, redirect => redirect.user)
     public redirects: Redirect[];
+    
+    /**
+     * Phone numbers provisioned by the user
+    */
+    @OneToMany(type => PhoneNumber, phoneNumber => phoneNumber.user)
+    public phoneNumbers: PhoneNumber[];
     
     @Column({
         default: ChallengeType.EMAIL,

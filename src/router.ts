@@ -54,7 +54,8 @@ const jwt = new JWTExpress(
     },
     // .verify()
     (req:any, payload: any, next: any) => {
-        console.log('JWT verified');
+        console.log('JWT verified', payload);
+        req.jwt = payload; // add payload to req.jwt
         next();
     }
 );
@@ -178,11 +179,10 @@ createConnection().then((connection) => {
 
 
     app.get(`${API_BASE}/${NUMBERS_ENDPOINT}/:areaCode`, numbersController.listNumbers);
-
-    // TODO: jwt.verify() so we can get username
-    app.post(`${API_BASE}/${NUMBERS_ENDPOINT}/purchase/:phoneNumber`, numbersController.purchase);
-    app.delete(`${API_BASE}/${NUMBERS_ENDPOINT}/:phoneNumber`, numbersController.release);
     
+    app.post(`${API_BASE}/${NUMBERS_ENDPOINT}/purchase/:phoneNumber`, jwt.verify(), numbersController.purchase);
+    app.delete(`${API_BASE}/${NUMBERS_ENDPOINT}/:phoneNumber`, jwt.verify(), numbersController.release);
+
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);
     });
