@@ -84,15 +84,4 @@ export class RedirectsService {
 
         return redirect;
     }
-
-    public async requestNumber(userId: string, region: string): Promise<void> {
-        const data = {
-            from: 'Manyfactor.io <manyfactor@mg.manyfactor.io>',
-            to: 'james@hotdang.ca',
-            subject: `SMS Request from User on ManyFactor.io `,
-            text: `UserId: [${userId}], Region: ${region}`,
-        };
-
-        await this.mailgunApi.messages().send(data, function (error: Mailgun.Error, body: Mailgun.messages.SendResponse) {});
-    }
 }

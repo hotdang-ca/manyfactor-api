@@ -14,10 +14,6 @@ export class UsersService {
     public async create(createData: User): Promise<User> {
         const created = getRepository(User).create(createData);
 
-        // if (user.recruiter) {
-        //     created.recruiter = studentData.recruiter;
-        // }
-
         const result = await getRepository(User).save(created);
         const newUser = getRepository(User).findOne(result.id, { relations: [ 'credential' ]});
         return newUser;
@@ -27,7 +23,7 @@ export class UsersService {
         const user: User = await getRepository(User)
             .findOne(userId,
                 { 
-                    relations: ['credential', 'redirects' ],
+                    relations: ['credential', 'redirects', 'phoneNumbers' ],
                 }
             );
         if (!user) {

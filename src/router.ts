@@ -19,6 +19,8 @@ import { UsersService } from './services/UsersService';
 import { ChallengeController } from './controllers/ChallengeController';
 import { RedirectsController } from './controllers/RedirectsController';
 import { WebhooksController } from './controllers/WebhooksController';
+import { NumbersController } from './controllers/NumbersController';
+import { NumbersService } from './services/NumbersService';
 
 const PORT = 3001;
 
@@ -28,6 +30,7 @@ const USERS_ENDPOINT = 'users';
 const CHALLENGES_ENDPOINT = 'challenges';
 const REDIRECTS_ENDPOINT = 'redirects';
 const WEBHOOKS_ENDPOINT = 'webhooks';
+const NUMBERS_ENDPOINT = 'numbers';
 
 const usersService = new UsersService();
 const credentialsService = new CredentialsService();
@@ -35,6 +38,7 @@ const challengeService = new ChallengeService();
 const redirectsService = new RedirectsService();
 const webhooksService = new WebhooksService();
 const inMemoryStoreService = new InMemoryStoreService();
+const numbersService = new NumbersService();
 
 const jwt = new JWTExpress(
     'manyfactor-io',
@@ -50,7 +54,8 @@ const jwt = new JWTExpress(
     },
     // .verify()
     (req:any, payload: any, next: any) => {
-        console.log('JWT verified');
+        console.log('JWT verified', payload);
+        req.jwt = payload; // add payload to req.jwt
         next();
     }
 );
@@ -81,6 +86,11 @@ createConnection().then((connection) => {
     /**
      * Init controllers
      */
+
+    /**
+     * Numbers Controller
+     */
+    const numbersController = new NumbersController(numbersService);
 
     /**
      * Users controller
@@ -118,8 +128,7 @@ createConnection().then((connection) => {
     // a little bit of a filter, though we don't use :userId
     // TODO: actually use :userId
     app.delete(`${API_BASE}/${USERS_ENDPOINT}/:userId/redirects/:id`, redirectsController.delete);
-    app.post(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects/request-sms`, jwt.verify(), redirectsController.requestNumber);
-    
+
     /**
      * Unauthenticated
      */
@@ -162,10 +171,16 @@ createConnection().then((connection) => {
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-sms`, webhooksController.incomingSms);
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-email`, webhooksController.incomingEmail);
 
-    // TODO: maybe a separate endpoing
+    // TODO: maybe a separate endpoint
     app.get(`${API_BASE}/${WEBHOOKS_ENDPOINT}/`, jwt.verify(), webhooksController.list);
     app.get(`${API_BASE}/${WEBHOOKS_ENDPOINT}/:id`, jwt.verify(), webhooksController.getById);
     app.delete(`${API_BASE}/${WEBHOOKS_ENDPOINT}/:id`, jwt.verify(), webhooksController.deleteById);
+
+
+    app.get(`${API_BASE}/${NUMBERS_ENDPOINT}/:region`, numbersController.listNumbers);
+    
+    app.post(`${API_BASE}/${NUMBERS_ENDPOINT}/purchase/:phoneNumber`, jwt.verify(), numbersController.purchase);
+    app.delete(`${API_BASE}/${NUMBERS_ENDPOINT}/:phoneNumber`, jwt.verify(), numbersController.release);
 
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);
