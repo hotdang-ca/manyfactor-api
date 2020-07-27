@@ -14,10 +14,19 @@ export class NumbersController {
      * Search for available twilio numbers
      */
     public async listNumbers(req: Request, res: Response) {
-        const { areaCode } = req.params;
+        const { region } = req.params;
 
-        const limit = 1;
-        const firstAvailableNumber = await this.numbersService.findAvailableNumbers(areaCode, limit);
+        const numberOptions: any = {
+            limit: 1,
+        };
+
+        if (region !== 'any') {
+            numberOptions.inRegion = region.toUpperCase();
+        }
+        
+        console.log('number options', numberOptions);
+
+        const firstAvailableNumber = await this.numbersService.findAvailableNumbers(numberOptions);
         const { phoneNumber } = firstAvailableNumber;
         return res.status(200).json({ phoneNumber });
     }
@@ -26,8 +35,15 @@ export class NumbersController {
         const { phoneNumber } = req.params;
         const { sub } = req.jwt as any;
 
-        const purchaseRecord = await this.numbersService.purchase(phoneNumber, sub);
-        return res.status(200).json(purchaseRecord);
+        try {
+            const purchaseRecord = await this.numbersService.purchase(phoneNumber, sub);
+            console.log('purcahse record', purchaseRecord);
+
+            return res.status(200).json(purchaseRecord);
+        } catch (err) {
+            console.log('error', err);
+            return res.status(400).json({ error: err.message });
+        }
     }
 
     public async release(req: Request, res: Response) {

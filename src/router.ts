@@ -128,8 +128,7 @@ createConnection().then((connection) => {
     // a little bit of a filter, though we don't use :userId
     // TODO: actually use :userId
     app.delete(`${API_BASE}/${USERS_ENDPOINT}/:userId/redirects/:id`, redirectsController.delete);
-    app.post(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects/request-sms`, jwt.verify(), redirectsController.requestNumber);
-    
+
     /**
      * Unauthenticated
      */
@@ -178,7 +177,7 @@ createConnection().then((connection) => {
     app.delete(`${API_BASE}/${WEBHOOKS_ENDPOINT}/:id`, jwt.verify(), webhooksController.deleteById);
 
 
-    app.get(`${API_BASE}/${NUMBERS_ENDPOINT}/:areaCode`, numbersController.listNumbers);
+    app.get(`${API_BASE}/${NUMBERS_ENDPOINT}/:region`, numbersController.listNumbers);
     
     app.post(`${API_BASE}/${NUMBERS_ENDPOINT}/purchase/:phoneNumber`, jwt.verify(), numbersController.purchase);
     app.delete(`${API_BASE}/${NUMBERS_ENDPOINT}/:phoneNumber`, jwt.verify(), numbersController.release);
