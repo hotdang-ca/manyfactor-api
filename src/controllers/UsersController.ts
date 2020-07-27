@@ -14,8 +14,6 @@ export class UsersController {
      * List all users w/o relations
      */
     public async list(req: Request, res: Response) {
-        console.log(req.headers);
-        
         const users = await this.usersService.all();
         return res.json({ users });
     }

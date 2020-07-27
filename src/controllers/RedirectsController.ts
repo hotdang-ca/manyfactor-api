@@ -46,12 +46,4 @@ export class RedirectsController {
             return res.status(404).json({ error: e.message });
         }
     }
-
-    public async requestNumber(req: Request, res: Response) {
-        const { id } = req.params;
-        const { region } = req.body;
-        
-        await this.redirectsService.requestNumber(id, region);
-        return res.status(200).json({ status: 'ok' });
-    }
 }
