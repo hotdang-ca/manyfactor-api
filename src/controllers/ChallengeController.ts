@@ -22,9 +22,8 @@ export class ChallengeController {
     private readonly twilioClient: any;
     private readonly yubClient: any = yub;
     private readonly f2l: any;
+    private readonly f2lTPM: any;
     
-    private challengeBuffer = new Map();
-
     constructor(challengeService: ChallengeService, credentialsService: CredentialsService) {
         this.challengeService = challengeService;
         this.credentialsService = credentialsService;
@@ -40,7 +39,8 @@ export class ChallengeController {
 
         this.yubClient.init('56223', 'D8aZKKSW2NsqspC0to7h/cPSZ7M=');
 
-        const fido2LibOptions = {
+        // TODO: this kinda belongs in the service.
+        const crossPlatformOptions = {
             timeout: 60 * 1000,
             rpId: process.env.HOSTNAME || 'localhost', // TODO: change to public-facing URL, eg, beta.manyfactor.io
             rpName: `Manyfactor.io`,
@@ -49,7 +49,12 @@ export class ChallengeController {
             authenticatorAttachment: 'cross-platform',
             authenticatorUserVerification: 'discouraged'
         };
-        this.f2l = new Fido2Lib(fido2LibOptions);
+
+        this.f2l = new Fido2Lib(crossPlatformOptions);
+        this.f2lTPM = new Fido2Lib({
+            ...crossPlatformOptions,
+            authenticatorAttachment: 'platform',
+        });
     }
 
     /**
@@ -198,10 +203,17 @@ export class ChallengeController {
     }
 
     public async getFido2EnrollmentOptions(req: Request, res: Response) {
-        const { userId } = req.params;
+        // TODO: this literally ALL belongs in the service.
+        const { userId, type } = req.params;
         // TODO: validate user?
         
-        let registrationOptions = await this.f2l.attestationOptions();
+        // TODO: if platform is TPM use the tpm fido2lib, otherwise the f2l.
+        // tpm may be specified only if it seems available on the client.
+
+        let registrationOptions = type === ChallengeType.TPM
+            ? await this.f2lTPM.attestationOptions() 
+            : await this.f2l.attestationOptions();
+
         var decoder = new TextDecoder('utf8');
         var b64encodedChallenge = btoa(decoder.decode(registrationOptions.challenge));
 
@@ -218,26 +230,34 @@ export class ChallengeController {
             },
             authenticatorSelectionCriteria: undefined,
             authenticatorSelection: {
-                authenticatorAttachment: 'cross-platform', // TODO: make any type, or use 'platform' in a different endpoint
+                authenticatorAttachment: type === ChallengeType.TPM ? 'platform' : 'cross-platform',
                 userVerification: 'discouraged',
             }
         });
     }
 
     public async getFido2ChallengeOptions(req: Request, res: Response) {
-        const assertionOptions = await await this.f2l.assertionOptions();
+        const { challengeId, type } = req.params;
+        const credentials = await this.credentialsService.getById(challengeId);
+
+        // TODO: this literally ALL belongs in the service.
+
+        // TODO: if platform is TPM use the tpm fido2lib, otherwise the f2l.
+        // tpm may be specified only if it seems available on the client.
+        
+        const assertionOptions = type === ChallengeType.TPM
+            ? await this.f2lTPM.assertionOptions()
+            : await this.f2l.assertionOptions();
+
         var decoder = new TextDecoder('utf8');
         var b64encodedChallenge = btoa(decoder.decode(assertionOptions.challenge));
-        
-        const { challengeId } = req.params;
-        const credentials = await this.credentialsService.getById(challengeId);
 
         // insert a challenge
         const challenge: any = {
             challenge: credentials.fidoCredentialId,
             destination: credentials.user.id,
             sub: credentials.email,
-            type: ChallengeType.FIDO,
+            type,
             hotpCounter: 0,
         };
         await this.challengeService.create({
@@ -258,7 +278,8 @@ export class ChallengeController {
     }
 
     public async validateFido2ChallengeResponse(req: Request, res: Response) {
-        const { challengeResponse, principal, sub } = req.body;        
+        // TODO: this literally ALL belongs in the service.
+        const { challengeResponse, principal } = req.body;        
         const challenge = await this.challengeService.getByChallengeId(challengeResponse.id);
         // TODO: validation thingies
 
@@ -277,9 +298,9 @@ export class ChallengeController {
         });
     }
 
-    // TODO: move to a separate controller
+    // TODO: move to a separate service
     private getChallengeToken(): [string, number] {
-        const secret = 'KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD';
+        const secret = 'KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD'; // TODO: change to env
         const counter = Math.floor(Math.random() * 1000);
 
         const hotpToken = hotp.generate(secret, counter);
@@ -287,7 +308,7 @@ export class ChallengeController {
     }
 
     private validateHotp(token: string, counter: number): boolean {
-        const secret = 'KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD';
+        const secret = 'KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD'; // TODO: change to env
         const isValid = hotp.check(token, secret, counter);
 
         return isValid;

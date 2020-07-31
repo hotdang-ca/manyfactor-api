@@ -152,8 +152,8 @@ createConnection().then((connection) => {
      */
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/new`, challengeController.create);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/validate`, jwt.issue(), challengeController.validate);
-    app.get(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-options/:userId`, challengeController.getFido2EnrollmentOptions);
-    app.get(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-challenge/:challengeId`, challengeController.getFido2ChallengeOptions);
+    app.get(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-options/:userId/:type`, challengeController.getFido2EnrollmentOptions);
+    app.get(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-challenge/:challengeId/:type`, challengeController.getFido2ChallengeOptions);
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-challenge`, jwt.issue(), challengeController.validateFido2ChallengeResponse);
 
     /**
