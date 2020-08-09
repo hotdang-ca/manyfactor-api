@@ -1,9 +1,11 @@
 import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
+import Mailgun = require("mailgun-js");
 import * as yub from 'yub';
 
 import { CredentialsService } from "../services/CredentialsService";
 import { fidoResponseToCredentials } from "../utils/fido2-utils";
+import { MailgunService } from '../services/MailgunService';
 
 export interface YubVerifyResponse {
     t: Date;
@@ -28,10 +30,11 @@ interface FIDOCredentials {
 export class CredentialsController {
     private readonly credentialsService: CredentialsService;
     private readonly yubClient: any = yub;
+    private readonly mailgunService: MailgunService;
 
     constructor(credentialService: CredentialsService) {
         this.credentialsService = credentialService;
-
+        this.mailgunService = MailgunService.getInstance();
         this.yubClient.init('56223', 'D8aZKKSW2NsqspC0to7h/cPSZ7M=');
     }
 
@@ -39,9 +42,28 @@ export class CredentialsController {
      * Create a Credential record from req.body
      */
     public async create(req: Request, res: Response, next: any) {
+        const { email, firstName } = req.body;
+        
         try {
-            const credential = await this.credentialsService.create(req.body);
-            return res.send({ credential });
+            const credential = await this.credentialsService.create({
+                ...req.body,
+                firstName: undefined,
+            });
+
+            if (credential) {
+                console.log(`sending email to ${firstName} at ${email}`);
+                this.mailgunService.sendEmail(
+                    email,
+                    'Welcome to Manyfactor.io',
+                    null,
+                    null,
+                    'welcome_email',
+                    { firstName },
+                    (_: Mailgun.Error, __: Mailgun.messages.SendResponse) => {
+                        return res.send({ credential });
+                    }
+                );
+            }
         } catch (e) {
             return res.status(400).json({ error: e.message });
         }
@@ -128,36 +150,6 @@ export class CredentialsController {
     }
 
     public async forgot(req: Request, res: Response) {
-        // const { email } = req.body;
         
-        // if (!email) {
-        //     return res.status(400).json({ error: 'You must specify a principal' });
-        // }
-
-        // // TODO: use mailgun to send out password reset URL
-        // try {
-        //     const resetToken = await this.credentialsService.forgot(email);
-        //     const { identifier, id } = resetToken;
-            
-        //     // send mail
-        //     const data: Mailgun.messages.SendData = {
-        //         from: 'Gradfor <gradfor@mg.hotdang.ca>',
-        //         to: identifier,
-        //         subject: 'Help with your Password reset',
-        //         text: `Hey! Gradfor here. Someone has requested a password reset. If this was you, simply click here:\n\nhttps://gradfor.hotdang.ca/reset/${id}\n\nIf this was not you, please disregard this email.\n\n - The team at Gradfor`,
-        //     };
-            
-        //     this.mailgunApi.messages().send(data, (error: Mailgun.Error, body: Mailgun.messages.SendResponse) => {
-        //         if (!error) {
-        //             console.log(`issued reset token ${identifier} to ${id}`);
-        //             return res.status(200).json({ id });
-        //         }
-                
-        //         console.error('Error sending mail: ', error.message);
-        //         return res.status(error.statusCode).json(error);
-        //     });
-        // } catch (e) {
-        //     return res.status(401).json({ error: e.message });
-        // }
     }
 }

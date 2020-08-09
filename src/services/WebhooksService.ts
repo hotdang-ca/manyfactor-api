@@ -1,18 +1,16 @@
 import * as Mailgun from 'mailgun-js';
+import { MailgunService } from './MailgunService';
 
 /**
  * I should do some non-controller things, really.
  */
 export class WebhooksService {
-    private readonly mailgunApi: Mailgun.Mailgun;
+    private readonly mailgunService: MailgunService;
     private readonly twilioClient: any;
 
     constructor() {    
-        this.mailgunApi = new Mailgun({
-            apiKey: '***REMOVED***',
-            domain: 'mg.manyfactor.io',
-        });
-        
+        this.mailgunService = MailgunService.getInstance();
+
         this.twilioClient = require('twilio')('***REMOVED***', '***REMOVED***', { 
             lazyLoading: true 
         });
@@ -39,18 +37,19 @@ export class WebhooksService {
 
     public sendEmail(from: string, destination: string, body: string, callback: (response: any) => void) {
         // send out as email
-        const data = {
-            from: 'Manyfactor.io <manyfactor@mg.manyfactor.io>',
-            to: destination,
-            subject: `ManyFactor.io redirected a message from ${from}`,
-            text: body,
-        };
-
-        this.mailgunApi.messages().send(data, function (error: Mailgun.Error, body: Mailgun.messages.SendResponse) {
-            // TODO: maybe log the message?
-            // TODO: maybe check for errors?
-            // tell twilio we're all good
-            callback(body);
-        });
+        this.mailgunService.sendEmail(
+            destination,
+            `ManyFactor.io redirected a message from ${from}`,
+            body,
+            null,
+            null,
+            null,
+            (_: Mailgun.Error, body: Mailgun.messages.SendResponse) => {
+                // TODO: maybe log the message?
+                // TODO: maybe check for errors?
+                // tell twilio we're all good
+                callback(body);
+            }
+        );
     }
 }

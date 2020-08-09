@@ -1,7 +1,6 @@
 import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
 import { hotp } from 'otplib';
-import * as Mailgun from 'mailgun-js';
 import * as yub from 'yub';
 
 var TextDecoder = require("util").TextDecoder;
@@ -13,12 +12,14 @@ import { ChallengeType } from "../enums/ChallengeType";
 import { YubVerifyResponse } from "./CredentialsController";
 import { CredentialsService } from "../services/CredentialsService";
 import { valiateFido2ChallengeResponse } from "../utils/fido2-utils";
+import { MailgunService } from "../services/MailgunService";
+import Mailgun = require("mailgun-js");
 
 @boundClass
 export class ChallengeController {
     private readonly challengeService: ChallengeService;
     private readonly credentialsService: CredentialsService;
-    private readonly mailgunApi: Mailgun.Mailgun;
+    private readonly mailgunService: MailgunService;
     private readonly twilioClient: any;
     private readonly yubClient: any = yub;
     private readonly f2l: any;
@@ -28,11 +29,7 @@ export class ChallengeController {
     constructor(challengeService: ChallengeService, credentialsService: CredentialsService) {
         this.challengeService = challengeService;
         this.credentialsService = credentialsService;
-        
-        this.mailgunApi = new Mailgun({
-            apiKey: '***REMOVED***',
-            domain: 'mg.manyfactor.io',
-        });
+        this.mailgunService = MailgunService.getInstance();
 
         this.twilioClient = require('twilio')('***REMOVED***', '***REMOVED***', { 
             lazyLoading: true 
@@ -77,22 +74,22 @@ export class ChallengeController {
                     });
                     return res.status(200).send({ status: 'ok' }); // TODO: of course, don't send the whole challenge...
                 case ChallengeType.EMAIL:
-                    // TODO: refactor into own method
-                    const emailData: Mailgun.messages.SendData = {
-                        from: 'Manyfactor.io <manyfactor@mg.manyfactor.io>',
-                        to: challenge.destination,
-                        subject: 'Your Manyfactor.io One Time Password',
-                        text: `${challenge.challenge} is your Manyfactor.io One Time Password`,
-                    };
-
-                    this.mailgunApi.messages().send(emailData, (error: Mailgun.Error, body: Mailgun.messages.SendResponse) => {
-                        if (!error) {
-                            return res.status(200).send({ status: 'ok', challenge }); // TODO: of course, don't send the whole challenge...
-                        }
-                        
-                        console.error('Error sending mail: ', error.message);
-                        return res.status(error.statusCode).json(error);
-                    });
+                    this.mailgunService.sendEmail(
+                        challenge.destination,
+                        'Your Manyfactor.io One Time Password',
+                        `${challenge.challenge} is your Manyfactor.io One Time Password`,
+                        ``,
+                        null,
+                        null,
+                        (error: Mailgun.Error, _: Mailgun.messages.SendResponse) => {
+                            if (!error) {
+                                return res.status(200).send({ status: 'ok', challenge }); // TODO: of course, don't send the whole challenge...
+                            }
+                            
+                            console.error('Error sending mail: ', error.message);
+                            return res.status(error.statusCode).json(error);
+                        },
+                    );
                     break;
                 case ChallengeType.SMS:
                     this.twilioClient.messages
