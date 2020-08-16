@@ -118,7 +118,7 @@ export class WebhooksController {
                     this.sendEmptyTwilioResponse(res);
                 });
             } else if (destinationType === ChallengeType.SMS) {
-                this.webhooksService.sendSms(source, body, (response: any) => {
+                this.webhooksService.sendSms(destination, body, (response: any) => {
                     this.sendEmptyTwilioResponse(res);
                 });
             } else if (destinationType === ChallengeType.NOTIFICATION) {
