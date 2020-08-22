@@ -53,6 +53,11 @@ export class ChallengeController {
      * Create a Challenge record from req.body
      */
     public async create(req: Request, res: Response) {
+        var ip = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+        var userAgent = req.headers['user-agent'];
+
+        console.log(`new login from ${ip}, ${userAgent}`);
+
         try {
             // get a token to store
             const [hotpOtp, count] = this.getChallengeToken();

@@ -5,6 +5,14 @@ let instance: MailgunService;
 export class MailgunService {
     private readonly mailgunApi: Mailgun.Mailgun;
 
+    public static getInstance(): MailgunService {
+        if (!instance) {
+            const newInstance = new MailgunService();
+        }
+
+        return instance;
+    }
+
     constructor() {
         if (instance) {
             throw new Error('Already an instance of MailgunService. Use getInstance() instead.');
@@ -18,15 +26,7 @@ export class MailgunService {
 
         console.log('A new Mailgun service was created.');
     }
-
-    public static getInstance(): MailgunService {
-        if (!instance) {
-            const newInstance = new MailgunService();
-        }
-
-        return instance;
-    }
-
+    
     public sendEmail(
         to: string,
         subject: string,

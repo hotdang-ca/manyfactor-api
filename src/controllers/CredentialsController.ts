@@ -51,7 +51,6 @@ export class CredentialsController {
             });
 
             if (credential) {
-                console.log(`sending email to ${firstName} at ${email}`);
                 this.mailgunService.sendEmail(
                     email,
                     'Welcome to Manyfactor.io',
@@ -84,8 +83,6 @@ export class CredentialsController {
         const { id } = req.params;
         let payload = req.body;
 
-        // console.log('update data', req.body);
-        
         try {
             const { yubOtp, fido2 } = payload;
 
