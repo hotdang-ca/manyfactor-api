@@ -8,19 +8,22 @@ import { createConnection } from 'typeorm';
 
 // TODO: isolate these as separate concerns
 import { CredentialsController } from './controllers/CredentialsController';
+
 import { CredentialsService } from './services/CredentialsService';
 import { ChallengeService } from './services/ChallengeService';
 import { RedirectsService } from './services/RedirectsService';
 import { WebhooksService } from './services/WebhooksService';
 import { InMemoryStoreService } from './services/InMemoryStoreService';
-
-import { UsersController } from './controllers/UsersController';
 import { UsersService } from './services/UsersService';
+import { NumbersService } from './services/NumbersService';
+import { SharedProviderService } from './services/SharedProviderService';
+
+import { SharedServiceController } from './controllers/SharedServiceController';
+import { UsersController } from './controllers/UsersController';
 import { ChallengeController } from './controllers/ChallengeController';
 import { RedirectsController } from './controllers/RedirectsController';
 import { WebhooksController } from './controllers/WebhooksController';
 import { NumbersController } from './controllers/NumbersController';
-import { NumbersService } from './services/NumbersService';
 
 const PORT = 3001;
 
@@ -31,6 +34,7 @@ const CHALLENGES_ENDPOINT = 'challenges';
 const REDIRECTS_ENDPOINT = 'redirects';
 const WEBHOOKS_ENDPOINT = 'webhooks';
 const NUMBERS_ENDPOINT = 'numbers';
+const PROVIDERS_ENDPOINT = 'providers';
 
 const usersService = new UsersService();
 const credentialsService = new CredentialsService();
@@ -39,6 +43,7 @@ const redirectsService = new RedirectsService();
 const webhooksService = new WebhooksService();
 const inMemoryStoreService = new InMemoryStoreService();
 const numbersService = new NumbersService();
+const sharedProviderService = new SharedProviderService();
 
 const jwt = new JWTExpress(
     'manyfactor-io',
@@ -86,6 +91,11 @@ createConnection().then((connection) => {
     /**
      * Init controllers
      */
+
+    /**
+     * Shared Provider Controller
+     */
+    const sharedProviderController = new SharedServiceController(sharedProviderService);
 
     /**
      * Numbers Controller
@@ -181,6 +191,12 @@ createConnection().then((connection) => {
     
     app.post(`${API_BASE}/${NUMBERS_ENDPOINT}/purchase/:phoneNumber`, jwt.verify(), numbersController.purchase);
     app.delete(`${API_BASE}/${NUMBERS_ENDPOINT}/:phoneNumber`, jwt.verify(), numbersController.release);
+
+
+    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}`, sharedProviderController.getAll);
+    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/:id`, sharedProviderController.getById);
+    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/name/:name`, sharedProviderController.findByName);
+    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/number/:number`, sharedProviderController.findByNumber);
 
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);
