@@ -4,13 +4,13 @@ import {
     Entity,
     CreateDateColumn,
     UpdateDateColumn,
-    OneToOne,
     Index,
     ManyToOne,
 } from "typeorm";
 
-import { ChallengeType } from "../enums/ChallengeType";
+import { DestinationType } from "../enums/DestinationType";
 import { User } from "./User";
+import { SourceType } from "../enums/SourceType";
 
 // TODO: implement expiration
 @Entity()
@@ -19,7 +19,7 @@ export class Redirect {
     public id: string;
 
     @Column()
-    public sourceType: ChallengeType;
+    public sourceType: SourceType;
 
     /**
      * The source for the 2fa.
@@ -32,7 +32,7 @@ export class Redirect {
     public source: string;
 
     @Column()
-    public destinationType: ChallengeType;
+    public destinationType: DestinationType;
 
     /**
      * The destination for the 2fa.

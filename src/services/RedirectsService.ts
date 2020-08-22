@@ -3,6 +3,7 @@ import * as Mailgun from 'mailgun-js';
 
 import { Redirect } from '../entity/Redirect';
 import { ChallengeType } from '../enums/ChallengeType';
+import { SourceType } from '../enums/SourceType';
 
 
 export class RedirectsService {
@@ -55,7 +56,7 @@ export class RedirectsService {
             {
                 where: [
                     { 
-                        sourceType: ChallengeType.SMS,
+                        sourceType: SourceType.SMS,
                         source: incomingSms,
                     }
                 ]
@@ -72,7 +73,7 @@ export class RedirectsService {
         const redirect: Redirect = await getRepository(Redirect).findOne({
             where: [
                 {
-                    sourceType: ChallengeType.EMAIL,
+                    sourceType: SourceType.EMAIL,
                     source: email,
                 }
             ]

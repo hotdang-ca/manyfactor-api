@@ -8,6 +8,7 @@ import { WebhooksService } from "../services/WebhooksService";
 import { InMemoryStoreService } from "../services/InMemoryStoreService";
 import { EntityRepository } from "typeorm";
 import twilio = require("twilio");
+import { DestinationType } from "../enums/DestinationType";
 
 interface TwilioPayload {
     To: string;
@@ -65,17 +66,17 @@ export class WebhooksController {
             this.inMemoryStoreService.storeMemory(id, { from, body });
 
             switch (destinationType) {
-                case ChallengeType.EMAIL:
+                case DestinationType.EMAIL:
                     this.webhooksService.sendEmail(from, destination, body, (response: any) => {
                         console.log('response', response);
                     });
                     break;
-                case ChallengeType.SMS: 
+                case DestinationType.SMS: 
                     this.webhooksService.sendSms(destination, body, (response: any) => {
                         console.log('response', response);
                     });
                     break;
-                case ChallengeType.KEEP:
+                case DestinationType.KEEP:
                     // We are just going to store it in memory (see this.inMemoryStoreService)
                     break;
                 default:
@@ -113,17 +114,17 @@ export class WebhooksController {
             const { id, destination, destinationType } = redirect;
             this.inMemoryStoreService.storeMemory(id, { from, body });
             
-            if (destinationType === ChallengeType.EMAIL) {
+            if (destinationType === DestinationType.EMAIL) {
                 this.webhooksService.sendEmail(from, destination, body, (response: any) => {
                     this.sendEmptyTwilioResponse(res);
                 });
-            } else if (destinationType === ChallengeType.SMS) {
+            } else if (destinationType === DestinationType.SMS) {
                 this.webhooksService.sendSms(destination, body, (response: any) => {
                     this.sendEmptyTwilioResponse(res);
                 });
-            } else if (destinationType === ChallengeType.NOTIFICATION) {
+            } else if (destinationType === DestinationType.DEVICE) {
                 // send out as device notification
-            } else if (destinationType === ChallengeType.KEEP) {
+            } else if (destinationType === DestinationType.KEEP) {
                 // do nothing, we'll just keep it on the server
             } else {
                 throw new Error(`Unhandled type: ${destinationType}`);                
