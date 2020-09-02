@@ -31,6 +31,14 @@ export class Redirect {
     @Index()
     public source: string;
 
+    /**
+     * The secondary source (for a shared provider).
+     * This is, eg, the number that a shared provider uses
+     */
+    @Column({ nullable: true })
+    @Index()
+    public sharedSecondarySource: string;
+
     @Column()
     public destinationType: DestinationType;
 
