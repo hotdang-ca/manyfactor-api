@@ -125,14 +125,14 @@ createConnection().then((connection) => {
     /**
      * Webhooks, handling incoming messages and sending to their destination
      */
-    const webhooksController = new WebhooksController(webhooksService, usersService, redirectsService, inMemoryStoreService);
+    const webhooksController = new WebhooksController(webhooksService, usersService, redirectsService, inMemoryStoreService, sharedProviderService);
 
     /**
      * Authenticated
      */
     app.get(`${API_BASE}/${USERS_ENDPOINT}`, jwt.verify(), usersController.list);
     app.put(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.updateById);
-    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.getById);
+    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, /* jwt.verify(), */ usersController.getById);
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.listByUserId);
     app.post(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.create);
     // a little bit of a filter, though we don't use :userId
@@ -179,6 +179,7 @@ createConnection().then((connection) => {
 
     // TODO: put in own redirector controller
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-sms`, webhooksController.incomingSms);
+    app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-shared-sms`, webhooksController.incomingSharedSms);
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-email`, webhooksController.incomingEmail);
 
     // TODO: maybe a separate endpoint

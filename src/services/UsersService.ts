@@ -23,7 +23,7 @@ export class UsersService {
         const user: User = await getRepository(User)
             .findOne(userId,
                 { 
-                    relations: ['credential', 'redirects', 'phoneNumbers' ],
+                    relations: ['credential', 'redirects', 'phoneNumbers', 'sharedPhoneNumbers' ],
                 }
             );
         if (!user) {

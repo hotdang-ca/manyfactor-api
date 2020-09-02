@@ -69,6 +69,26 @@ export class RedirectsService {
         return redirect;
     }
 
+    public async getSharedByIncomingSms(incomingSms: string, sharedSecondarySms: string): Promise<Redirect> {
+        const redirect: Redirect = await getRepository(Redirect).findOne(
+            {
+                where: [
+                    {
+                        sourceType: SourceType.SHARED_SMS,
+                        source: incomingSms,
+                        sharedSecondarySource: sharedSecondarySms,
+                    }
+                ],
+            }
+        )
+
+        if (!redirect) {
+            throw new Error('No such redirect');
+        }
+
+        return redirect;
+    }
+
     public async getByIncomingEmail(email: string): Promise<Redirect> {
         const redirect: Redirect = await getRepository(Redirect).findOne({
             where: [

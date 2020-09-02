@@ -1,4 +1,5 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from "typeorm";
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToMany, JoinTable } from "typeorm";
+import { User } from "./User";
 
 @Entity()
 export class SharedPhoneNumber {
@@ -16,6 +17,10 @@ export class SharedPhoneNumber {
     
     @Column()
     public ExpiresAt: Date;
+
+    @ManyToMany(type => User, user => user.sharedPhoneNumbers)
+    @JoinTable()
+    public users: User[];
 
     @CreateDateColumn()
     public createdAt: Date;
