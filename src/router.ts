@@ -24,6 +24,7 @@ import { ChallengeController } from './controllers/ChallengeController';
 import { RedirectsController } from './controllers/RedirectsController';
 import { WebhooksController } from './controllers/WebhooksController';
 import { NumbersController } from './controllers/NumbersController';
+import { SharedNumberService } from './services/SharedNumberService';
 
 const PORT = 3001;
 
@@ -44,6 +45,7 @@ const webhooksService = new WebhooksService();
 const inMemoryStoreService = new InMemoryStoreService();
 const numbersService = new NumbersService();
 const sharedProviderService = new SharedProviderService();
+const sharedNumbersService = new SharedNumberService();
 
 const jwt = new JWTExpress(
     'manyfactor-io',
@@ -100,7 +102,7 @@ createConnection().then((connection) => {
     /**
      * Numbers Controller
      */
-    const numbersController = new NumbersController(numbersService);
+    const numbersController = new NumbersController(numbersService, redirectsService, sharedNumbersService);
 
     /**
      * Users controller
@@ -189,10 +191,10 @@ createConnection().then((connection) => {
 
 
     app.get(`${API_BASE}/${NUMBERS_ENDPOINT}/:region`, numbersController.listNumbers);
-    
+    app.get(`${API_BASE}/${NUMBERS_ENDPOINT}/shortcode/:shortCode`, numbersController.findSharedProviderNumber);
+
     app.post(`${API_BASE}/${NUMBERS_ENDPOINT}/purchase/:phoneNumber`, jwt.verify(), numbersController.purchase);
     app.delete(`${API_BASE}/${NUMBERS_ENDPOINT}/:phoneNumber`, jwt.verify(), numbersController.release);
-
 
     app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}`, sharedProviderController.getAll);
     app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/:id`, sharedProviderController.getById);

@@ -76,7 +76,7 @@ export class RedirectsService {
                     {
                         sourceType: SourceType.SHARED_SMS,
                         source: incomingSms,
-                        sharedSecondarySource: sharedSecondarySms,
+                        sharedSecondarySource: sharedSecondarySms, // this might need to be a LIKE %% search... or, when a provider has multiple numbers, we have to populate the table with those multiple numbers.
                     }
                 ],
             }
@@ -87,6 +87,18 @@ export class RedirectsService {
         }
 
         return redirect;
+    }
+
+    public async getByIncomingShortcode(sharedSecondarySms: string): Promise<Redirect[]> {
+        const redirects: Redirect[] = await getRepository(Redirect).find({
+            where: [
+                {
+                    sharedSecondarySource: sharedSecondarySms,
+                }
+            ],
+        });
+
+        return redirects;
     }
 
     public async getByIncomingEmail(email: string): Promise<Redirect> {

@@ -118,7 +118,7 @@ export class WebhooksController {
             return res.status(500).json({ error: 'We don\'t host that number here.'});
         }
 
-        const { from, body } = sharedSmsPayload;
+        const { from } = sharedSmsPayload;
 
         try {
             const redirect = await this.redirectsService.getSharedByIncomingSms(sharedNumber, from );
