@@ -6,11 +6,13 @@ import {
     JoinColumn,
     CreateDateColumn,
     OneToMany,
+    ManyToMany,
 } from "typeorm";
 import { Credential } from './Credential';
 import { Redirect } from "./Redirect";
 import { ChallengeType } from "../enums/ChallengeType";
 import { PhoneNumber } from "./PhoneNumber";
+import { SharedPhoneNumber } from "./SharedPhoneNumber";
 
 @Entity()
 export class User {
@@ -46,6 +48,9 @@ export class User {
     })
     public additionalLoginMethod?: ChallengeType;
 
+    @ManyToMany(type => SharedPhoneNumber, sharedPhoneNumber => sharedPhoneNumber.users)
+    public sharedPhoneNumbers: SharedPhoneNumber[];
+    
     @CreateDateColumn()
     public createdAt: Date;
 

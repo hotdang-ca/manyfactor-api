@@ -1,13 +1,24 @@
 import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
 import { NumbersService } from "../services/NumbersService";
+import { RedirectsService } from "../services/RedirectsService";
+import { SharedNumberService } from "../services/SharedNumberService";
+import { SharedPhoneNumber } from "../entity/SharedPhoneNumber";
 
 @boundClass
 export class NumbersController {
     private readonly numbersService: NumbersService;
+    private readonly redirectsService: RedirectsService;
+    private readonly sharedNumbersService: SharedNumberService;
 
-    constructor(numbersService: NumbersService) {
+    constructor(
+        numbersService: NumbersService,
+        redirectsService: RedirectsService,
+        sharedNumbersService: SharedNumberService,
+    ) {
         this.numbersService = numbersService;
+        this.redirectsService = redirectsService;
+        this.sharedNumbersService = sharedNumbersService;
     }
 
     /**
@@ -58,5 +69,29 @@ export class NumbersController {
         };
 
         return res.status(200).json(result);
+    }
+
+    public async findSharedProviderNumber(req: Request, res: Response) {
+        const { shortCode } = req.params;
+
+        const recordsUsingThisShortcode = await this.redirectsService.getByIncomingShortcode(shortCode);
+        const sharedNumbers = await this.sharedNumbersService.getAll();
+
+        let availableNumber: SharedPhoneNumber;
+
+        for (const sharedNumber of sharedNumbers) {
+            if (recordsUsingThisShortcode.findIndex((r) => r.source === sharedNumber.phoneNumber) > -1) {
+                continue;
+            }
+
+            availableNumber = sharedNumber;
+            break;
+        }
+
+        if (!availableNumber) {
+            return res.status(404).json({ error: 'No available number.' });
+        }
+
+        return res.status(200).json({ availableNumber });
     }
 }

@@ -3,6 +3,7 @@ import * as Mailgun from 'mailgun-js';
 
 import { Redirect } from '../entity/Redirect';
 import { ChallengeType } from '../enums/ChallengeType';
+import { SourceType } from '../enums/SourceType';
 
 
 export class RedirectsService {
@@ -55,7 +56,7 @@ export class RedirectsService {
             {
                 where: [
                     { 
-                        sourceType: ChallengeType.SMS,
+                        sourceType: SourceType.SMS,
                         source: incomingSms,
                     }
                 ]
@@ -68,11 +69,43 @@ export class RedirectsService {
         return redirect;
     }
 
+    public async getSharedByIncomingSms(incomingSms: string, sharedSecondarySms: string): Promise<Redirect> {
+        const redirect: Redirect = await getRepository(Redirect).findOne(
+            {
+                where: [
+                    {
+                        sourceType: SourceType.SHARED_SMS,
+                        source: incomingSms,
+                        sharedSecondarySource: sharedSecondarySms, // this might need to be a LIKE %% search... or, when a provider has multiple numbers, we have to populate the table with those multiple numbers.
+                    }
+                ],
+            }
+        )
+
+        if (!redirect) {
+            throw new Error('No such redirect');
+        }
+
+        return redirect;
+    }
+
+    public async getByIncomingShortcode(sharedSecondarySms: string): Promise<Redirect[]> {
+        const redirects: Redirect[] = await getRepository(Redirect).find({
+            where: [
+                {
+                    sharedSecondarySource: sharedSecondarySms,
+                }
+            ],
+        });
+
+        return redirects;
+    }
+
     public async getByIncomingEmail(email: string): Promise<Redirect> {
         const redirect: Redirect = await getRepository(Redirect).findOne({
             where: [
                 {
-                    sourceType: ChallengeType.EMAIL,
+                    sourceType: SourceType.EMAIL,
                     source: email,
                 }
             ]
