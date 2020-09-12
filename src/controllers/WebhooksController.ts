@@ -123,7 +123,7 @@ export class WebhooksController {
         try {
             const redirect = await this.redirectsService.getSharedByIncomingSms(sharedNumber, from );
             await this.handleRedirect(redirect, sharedSmsPayload);
-            this.sendEmptyTwilioResponse(res);
+            return res.status(200).json({ status: 'success' });
         } catch (e) {
             console.log(e);
             return res.status(500).json({ error: `Error: ${e.message}`});
