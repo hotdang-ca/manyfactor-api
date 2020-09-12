@@ -109,9 +109,6 @@ export class WebhooksController {
 
     public async incomingSharedSms(req: Request, res: Response) {
         const sharedSmsPayload: SharedSmsPayload = req.body;
-
-        console.log('body: ', req.body);
-
         if (!sharedSmsPayload.to || !sharedSmsPayload.from || !sharedSmsPayload.body) {
             return res.status(400).json({ error: `Malformed request.`});
         }
