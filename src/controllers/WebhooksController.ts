@@ -109,13 +109,16 @@ export class WebhooksController {
 
     public async incomingSharedSms(req: Request, res: Response) {
         const sharedSmsPayload: SharedSmsPayload = req.body;
+
+        console.log('body: ', req.body);
+
         if (!sharedSmsPayload.to || !sharedSmsPayload.from || !sharedSmsPayload.body) {
-            return res.status(500).json({ error: `Malformed request.`});
+            return res.status(400).json({ error: `Malformed request.`});
         }
 
         const sharedNumber = this.cleanSms(sharedSmsPayload.to);
         if (!sharedNumber) {
-            return res.status(500).json({ error: 'We don\'t host that number here.'});
+            return res.status(404).json({ error: 'We don\'t host that number here.'});
         }
 
         const { from } = sharedSmsPayload;
