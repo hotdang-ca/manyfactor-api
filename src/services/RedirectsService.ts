@@ -1,4 +1,4 @@
-import { getRepository } from 'typeorm';
+import { getRepository, Like } from 'typeorm';
 import * as Mailgun from 'mailgun-js';
 
 import { Redirect } from '../entity/Redirect';
@@ -72,13 +72,9 @@ export class RedirectsService {
     public async getSharedByIncomingSms(incomingSms: string, sharedSecondarySms: string): Promise<Redirect> {
         const redirect: Redirect = await getRepository(Redirect).findOne(
             {
-                where: [
-                    {
-                        sourceType: SourceType.SHARED_SMS,
-                        source: incomingSms,
-                        sharedSecondarySource: sharedSecondarySms, // this might need to be a LIKE %% search... or, when a provider has multiple numbers, we have to populate the table with those multiple numbers.
-                    }
-                ],
+                sharedSecondarySource: Like(`%${sharedSecondarySms}%`),
+                sourceType: SourceType.SHARED_SMS,
+                source: incomingSms,
             }
         )
 
@@ -91,11 +87,7 @@ export class RedirectsService {
 
     public async getByIncomingShortcode(sharedSecondarySms: string): Promise<Redirect[]> {
         const redirects: Redirect[] = await getRepository(Redirect).find({
-            where: [
-                {
-                    sharedSecondarySource: sharedSecondarySms,
-                }
-            ],
+            sharedSecondarySource: Like(`%${sharedSecondarySms}%`),
         });
 
         return redirects;
