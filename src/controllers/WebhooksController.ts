@@ -119,9 +119,10 @@ export class WebhooksController {
         }
 
         const { from } = sharedSmsPayload;
+        const source = this.cleanSms(from);
 
         try {
-            const redirect = await this.redirectsService.getSharedByIncomingSms(sharedNumber, from );
+            const redirect = await this.redirectsService.getSharedByIncomingSms(sharedNumber, source);
             await this.handleRedirect(redirect, sharedSmsPayload);
             return res.status(200).json({ status: 'success' });
         } catch (e) {
@@ -154,8 +155,8 @@ export class WebhooksController {
     }
 
     private cleanSms(incomingSms: string): string {
-        const numberWithoutDashes = incomingSms.replace(/\-/g, '');
-        const last10Digits = numberWithoutDashes.replace(/.*(?=[0-9]{10})/, '');
+        const justTheNumbers = incomingSms.replace(/\D/g, '');
+        const last10Digits = justTheNumbers.replace(/.*(?=[0-9]{10})/, '');
         return last10Digits;
     }
 
