@@ -29,4 +29,8 @@ export class DeviceService {
     public async removeById(deviceId: string): Promise<void> {
         await getRepository(Device).delete(deviceId);
     }
+
+    public async getById(deviceId: string): Promise<Device> {
+        return getRepository(Device).findOne(deviceId);
+    }
 }

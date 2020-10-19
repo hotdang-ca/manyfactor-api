@@ -27,6 +27,7 @@ import { RedirectsController } from './controllers/RedirectsController';
 import { WebhooksController } from './controllers/WebhooksController';
 import { NumbersController } from './controllers/NumbersController';
 import { DeviceController } from './controllers/DeviceController';
+import { NotificationService } from './services/NotificationService';
 
 const PORT = 3001;
 
@@ -50,6 +51,7 @@ const numbersService = new NumbersService();
 const sharedProviderService = new SharedProviderService();
 const sharedNumbersService = new SharedNumberService();
 const deviceService = new DeviceService();
+const notificationService = new NotificationService(deviceService);
 
 const jwt = new JWTExpress(
     'manyfactor-io',
@@ -131,7 +133,12 @@ createConnection().then((connection) => {
     /**
      * Webhooks, handling incoming messages and sending to their destination
      */
-    const webhooksController = new WebhooksController(webhooksService, usersService, redirectsService, inMemoryStoreService, sharedProviderService);
+    const webhooksController = new WebhooksController(
+        webhooksService,
+        redirectsService,
+        inMemoryStoreService,
+        notificationService,
+    );
 
     const deviceController = new DeviceController(deviceService);
 

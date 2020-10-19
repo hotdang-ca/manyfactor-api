@@ -3,14 +3,14 @@ import { boundClass } from 'autobind-decorator'
 
 import { UsersService } from '../services/UsersService';
 import { RedirectsService } from '../services/RedirectsService';
-import { ChallengeType } from "../enums/ChallengeType";
 import { WebhooksService } from "../services/WebhooksService";
 import { InMemoryStoreService } from "../services/InMemoryStoreService";
-import { EntityRepository } from "typeorm";
-import twilio = require("twilio");
+import { NotificationService } from '../services/NotificationService';
+
 import { DestinationType } from "../enums/DestinationType";
 import { SharedProviderService } from "../services/SharedProviderService";
 import { Redirect } from "../entity/Redirect";
+import { FirebaseMessage } from "../models/FirebaseMessage";
 
 interface TwilioPayload {
     To: string;
@@ -34,23 +34,20 @@ interface SmtpPayload {
 @boundClass
 export class WebhooksController {
     private readonly webhooksService: WebhooksService;
-    private readonly usersService: UsersService;
     private readonly redirectsService: RedirectsService;
     private readonly inMemoryStoreService: InMemoryStoreService;
-    private readonly sharedProviderService: SharedProviderService;
-    
+    private readonly notificationService: NotificationService;
+
     constructor(
         webhooksService: WebhooksService,
-        usersService: UsersService,
         redirectsService: RedirectsService,
         inMemoryStoreService: InMemoryStoreService,
-        sharedProviderService: SharedProviderService,
+        notificationService: NotificationService,
      ) {
-        this.usersService = usersService;
         this.redirectsService = redirectsService;
         this.webhooksService = webhooksService;
         this.inMemoryStoreService = inMemoryStoreService;
-        this.sharedProviderService = sharedProviderService;
+        this.notificationService = notificationService;
     }
 
     public async list(req: Request, res: Response) {
@@ -184,6 +181,10 @@ export class WebhooksController {
             });
         } else if (destinationType === DestinationType.DEVICE) {
             // send out as device notification
+            this.notificationService.sendMessage(destination, new FirebaseMessage(body, 'Manyfactor.io redirect'), (response: any) => {
+                console.log('response', response);
+                return;
+            });
         } else if (destinationType === DestinationType.KEEP) {
             // do nothing, we'll just keep it on the server
         } else {
