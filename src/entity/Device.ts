@@ -5,6 +5,7 @@ export class Device {
     @PrimaryGeneratedColumn('uuid')
     public id: string;
 
+    @Column({ nullable: true})
     public name: string;
 
     @Column({ nullable: true }) // initially null because registration of a token happens afterward
