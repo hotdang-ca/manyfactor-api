@@ -1,5 +1,7 @@
 import { User } from "../entity/User"
 import { getRepository } from 'typeorm';
+import { DestinationType } from "../enums/DestinationType";
+import { Device } from "../entity/Device";
 
 export class UsersService {
     constructor() {
@@ -19,7 +21,7 @@ export class UsersService {
         return newUser;
     }
 
-    public async getById(userId: string): Promise<User> {
+    public async getById(userId: string): Promise<User | any> { // TODO: restrict this when we have a link to user and devices
         const user: User = await getRepository(User)
             .findOne(userId,
                 { 
@@ -30,7 +32,16 @@ export class UsersService {
             throw new Error("No such user.");
         }
 
-        return user;
+        const userDeviceRedirects = user.redirects.map((r) => r.destinationType === DestinationType.DEVICE ? r.destination : null);
+        console.log('found user devices:', userDeviceRedirects);
+        
+        // TODO: link devices to user. In the meantime, we'll join the devices
+        const userDevices: Device[] = await getRepository(Device).findByIds(userDeviceRedirects);
+        
+        return {
+            ...user,
+            devices: userDevices,
+        };
     }
 
     public async updateById(userId: string, updateData: User): Promise<User> {

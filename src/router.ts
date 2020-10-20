@@ -147,7 +147,7 @@ createConnection().then((connection) => {
      */
     app.get(`${API_BASE}/${USERS_ENDPOINT}`, jwt.verify(), usersController.list);
     app.put(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.updateById);
-    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, /* jwt.verify(), */ usersController.getById);
+    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, /* jwt.verify(), */ usersController.getById); // TODO: protect with jwt
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.listByUserId);
     app.post(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.create);
     // a little bit of a filter, though we don't use :userId
@@ -214,6 +214,7 @@ createConnection().then((connection) => {
     app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/name/:name`, sharedProviderController.findByName);
     app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/number/:number`, sharedProviderController.findByNumber);
 
+    app.get(`${API_BASE}/${DEVICE_ENDPOINT}/:id`, deviceController.getById); // TODO: protect with JWT
     app.put(`${API_BASE}/${DEVICE_ENDPOINT}/:id`, deviceController.updateById);
     app.post(`${API_BASE}/${DEVICE_ENDPOINT}`, deviceController.create);
     app.delete(`${API_BASE}/${DEVICE_ENDPOINT}/:id`, deviceController.delete);

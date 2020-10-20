@@ -11,6 +11,11 @@ export class DeviceController {
         this.deviceService = service;
     }
 
+    public async getById(req: Request, res: Response) {
+        const device = await this.deviceService.getById(req.params.id);
+        return res.send({ device });
+    }
+    
     public async create(req: Request, res: Response) {
         let payload = req.body;        
         const device = await this.deviceService.create(payload);
