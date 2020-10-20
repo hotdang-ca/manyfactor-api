@@ -17,6 +17,8 @@ import { InMemoryStoreService } from './services/InMemoryStoreService';
 import { UsersService } from './services/UsersService';
 import { NumbersService } from './services/NumbersService';
 import { SharedProviderService } from './services/SharedProviderService';
+import { SharedNumberService } from './services/SharedNumberService';
+import { DeviceService } from './services/DeviceService';
 
 import { SharedServiceController } from './controllers/SharedServiceController';
 import { UsersController } from './controllers/UsersController';
@@ -24,7 +26,8 @@ import { ChallengeController } from './controllers/ChallengeController';
 import { RedirectsController } from './controllers/RedirectsController';
 import { WebhooksController } from './controllers/WebhooksController';
 import { NumbersController } from './controllers/NumbersController';
-import { SharedNumberService } from './services/SharedNumberService';
+import { DeviceController } from './controllers/DeviceController';
+import { NotificationService } from './services/NotificationService';
 
 const PORT = 3001;
 
@@ -36,6 +39,7 @@ const REDIRECTS_ENDPOINT = 'redirects';
 const WEBHOOKS_ENDPOINT = 'webhooks';
 const NUMBERS_ENDPOINT = 'numbers';
 const PROVIDERS_ENDPOINT = 'providers';
+const DEVICE_ENDPOINT = 'devices';
 
 const usersService = new UsersService();
 const credentialsService = new CredentialsService();
@@ -46,6 +50,8 @@ const inMemoryStoreService = new InMemoryStoreService();
 const numbersService = new NumbersService();
 const sharedProviderService = new SharedProviderService();
 const sharedNumbersService = new SharedNumberService();
+const deviceService = new DeviceService();
+const notificationService = new NotificationService(deviceService);
 
 const jwt = new JWTExpress(
     'manyfactor-io',
@@ -127,7 +133,14 @@ createConnection().then((connection) => {
     /**
      * Webhooks, handling incoming messages and sending to their destination
      */
-    const webhooksController = new WebhooksController(webhooksService, usersService, redirectsService, inMemoryStoreService, sharedProviderService);
+    const webhooksController = new WebhooksController(
+        webhooksService,
+        redirectsService,
+        inMemoryStoreService,
+        notificationService,
+    );
+
+    const deviceController = new DeviceController(deviceService);
 
     /**
      * Authenticated
@@ -200,6 +213,10 @@ createConnection().then((connection) => {
     app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/:id`, sharedProviderController.getById);
     app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/name/:name`, sharedProviderController.findByName);
     app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/number/:number`, sharedProviderController.findByNumber);
+
+    app.put(`${API_BASE}/${DEVICE_ENDPOINT}/:id`, deviceController.updateById);
+    app.post(`${API_BASE}/${DEVICE_ENDPOINT}`, deviceController.create);
+    app.delete(`${API_BASE}/${DEVICE_ENDPOINT}/:id`, deviceController.delete);
 
     app.listen(PORT, () => {
         console.log(`Manyfactor API Listening on port ${PORT}`);
