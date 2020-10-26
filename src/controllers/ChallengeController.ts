@@ -13,6 +13,9 @@ import { ChallengeType } from "../enums/ChallengeType";
 import { YubVerifyResponse } from "./CredentialsController";
 import { CredentialsService } from "../services/CredentialsService";
 import { valiateFido2ChallengeResponse } from "../utils/fido2-utils";
+import { NotificationService } from "../services/NotificationService";
+import { FirebaseMessage } from "../models/FirebaseMessage";
+import { DeviceService } from "../services/DeviceService";
 
 @boundClass
 export class ChallengeController {
@@ -22,12 +25,14 @@ export class ChallengeController {
     private readonly twilioClient: any;
     private readonly yubClient: any = yub;
     private readonly f2l: any;
+    private readonly notificationService: NotificationService;
     
     private challengeBuffer = new Map();
 
-    constructor(challengeService: ChallengeService, credentialsService: CredentialsService) {
+    constructor(challengeService: ChallengeService, credentialsService: CredentialsService, notificationService: NotificationService) {
         this.challengeService = challengeService;
         this.credentialsService = credentialsService;
+        this.notificationService = notificationService;
         
         this.mailgunApi = new Mailgun({
             apiKey: '***REMOVED***',
@@ -112,7 +117,22 @@ export class ChallengeController {
                             throw new Error(error.message);
                             // return res.status(error.statusCode).json(error);
                         });
+                    break;
+                case ChallengeType.DEVICE:
+                    // lets just get a HOTP challenge for now. In the future, we can just use device acknowledgement
+                    const otp = challenge.challenge;
+                    const body = `${otp} is your Manyfactor.io One Time Password`;
 
+                    this.notificationService.sendMessage(
+                        challenge.destination, 
+                        new FirebaseMessage(body, 'Manyfactor.io Authenication'),
+                        (response: any) => {
+                            console.log('response', response);
+                            return res.status(200).send({ status: 'ok', challenge });
+                    }).catch((error: any) => {
+                        console.error('Error sending notification: ', error);
+                        throw new Error(error.message);
+                    });
                     break;
                 default:
                     throw new Error(`No configuration for challenge ${challenge.type}`);
@@ -185,6 +205,20 @@ export class ChallengeController {
                             status: 'success',
                             sub: challenge.sub,
                             principal: challenge.destination,
+                        });
+                    }
+
+                    return res.status(400).json({ error: 'failed challenge'});
+                case ChallengeType.DEVICE:
+                    const validDeviceChallenge = this.validateHotp(challenge.challenge, challenge.hotpCounter);
+                    if (validDeviceChallenge) {
+                        // delete the challenge
+                        await this.challengeService.remove(challenge);
+
+                        return res.status(200).json({
+                            status: 'success',
+                            sub: challenge.sub,
+                            principal: challenge.destination, 
                         });
                     }
 

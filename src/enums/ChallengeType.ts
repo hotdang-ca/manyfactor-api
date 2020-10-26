@@ -13,4 +13,7 @@ export enum ChallengeType {
 
     /** A FIDO/FIDO2 channenge type. */
     FIDO = 'fido',
+
+    /** A Mobile Device Firebase Notification */
+    DEVICE = 'device',
 }

@@ -25,7 +25,7 @@ export class ChallengeService {
         return result;
     }
 
-    public async    getChallenge(principal: string, challenge: string): Promise<Challenge> {
+    public async getChallenge(principal: string, challenge: string): Promise<Challenge> {
         console.log('principal', principal);
         console.log('challenge', challenge);
 

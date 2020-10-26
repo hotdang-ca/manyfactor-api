@@ -37,7 +37,11 @@ export class UsersService {
         
         // TODO: link devices to user. In the meantime, we'll join the devices
         const userDevices: Device[] = await getRepository(Device).findByIds(userDeviceRedirects);
-        
+        if (user.credential.deviceId) {
+            const userLoginDevice: Device = await getRepository(Device).findOne(user.credential.deviceId);
+            userDevices.unshift(userLoginDevice);
+        }
+            
         return {
             ...user,
             devices: userDevices,
