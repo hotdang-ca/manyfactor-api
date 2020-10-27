@@ -128,7 +128,11 @@ createConnection().then((connection) => {
     /**
      * Challenges, creating new challenges and verification
      */
-    const challengeController = new ChallengeController(challengeService, credentialsService);
+    const challengeController = new ChallengeController(
+        challengeService,
+        credentialsService,
+        notificationService,
+    );
 
     /**
      * Webhooks, handling incoming messages and sending to their destination

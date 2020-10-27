@@ -33,7 +33,7 @@ export class DeviceController {
 
         try {
             const updated = await this.deviceService.updateById(id, req.body);
-            return res.status(201).send({ redirect: updated });
+            return res.status(201).send({ device: updated });
         } catch (e) {
             return res.status(404).json({ error: e.message });
         }
