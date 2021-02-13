@@ -93,6 +93,15 @@ export class WebhooksController {
                 case DestinationType.KEEP:
                     // We are just going to store it in memory (see this.inMemoryStoreService)
                     break;
+                case DestinationType.DEVICE:
+                    // TODO: should we actually pass this to handleredirect?
+                    this.notificationService.sendMessage(
+                        destination,
+                        new FirebaseMessage(body, 'Manyfactor.io redirect'), (response: any) => {
+                            console.log('response', response);
+                            return;
+                        }, // TODO: put reference to the perferred notification sound here.
+                    );
                 default:
                     return res.status(500).json({ error: `Unhandled type: ${destinationType}` })
             }
