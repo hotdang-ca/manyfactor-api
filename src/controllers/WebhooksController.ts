@@ -95,13 +95,23 @@ export class WebhooksController {
                     break;
                 case DestinationType.DEVICE:
                     // TODO: should we actually pass this to handleredirect?
-                    this.notificationService.sendMessage(
-                        destination,
-                        new FirebaseMessage(body, 'Manyfactor.io redirect'), (response: any) => {
-                            console.log('response', response);
-                            return;
-                        }, // TODO: put reference to the perferred notification sound here.
-                    );
+                    if (to.includes('living-shoot-valley@manyfactor.io')) { // TODO: maybe check against an array
+                        this.notificationService.sendMessage(
+                            destination,
+                            new FirebaseMessage('You just received an order!', 'Manyfactor.io redirect'), (response: any) => {
+                                console.log('Sent a Stone\'s Throw Notification', response);
+                                return;
+                            }, // TODO: put reference to the perferred notification sound here.
+                        );
+                    } else {
+                        this.notificationService.sendMessage(
+                            destination,
+                            new FirebaseMessage(body, 'Manyfactor.io redirect'), (response: any) => {
+                                console.log('response', response);
+                                return;
+                            }, // TODO: put reference to the perferred notification sound here.
+                        );
+                    }
                     break
                 default:
                     return res.status(500).json({ error: `Unhandled type: ${destinationType}` })
