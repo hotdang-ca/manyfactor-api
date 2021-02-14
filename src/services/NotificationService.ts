@@ -34,6 +34,8 @@ export class NotificationService {
         }
 
         message.setFirebaseToken(device.firebaseToken);
+        console.log('payload:', message.getJsonObject());
+        
         this.firebaseAdmin.messaging().send(message.getJsonObject()).then((response: any) => callback(response));
     }
 }

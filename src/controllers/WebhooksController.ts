@@ -102,6 +102,7 @@ export class WebhooksController {
                             return;
                         }, // TODO: put reference to the perferred notification sound here.
                     );
+                    break
                 default:
                     return res.status(500).json({ error: `Unhandled type: ${destinationType}` })
             }

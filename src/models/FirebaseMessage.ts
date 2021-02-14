@@ -21,13 +21,31 @@ export class FirebaseMessage {
         return {
             notification: {
                 body: this.body,
-                title: this.title,
+                title: this.title,  
             },
             android: {
                 notification: {
                     click_action: 'FLUTTER_NOTIFICATION_CLICK',
                     notification_priority: 'PRIORITY_MAX',
                 }
+            },
+            apns: {
+                headers: {
+                    'apns-priority': '10',
+                },
+                payload: {
+                    aps: {
+                        alert: {
+                            title: this.title,
+                            subtitle: 'An important message',
+                            body: this.body,
+                        },
+                        sound: {
+                            name: 'stonesthrow.aiff',
+                            volume: 1.0,
+                        },
+                    },
+                },
             },
             data: {
                 content: this.body,
