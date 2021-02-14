@@ -95,7 +95,7 @@ export class WebhooksController {
                     break;
                 case DestinationType.DEVICE:
                     // TODO: should we actually pass this to handleredirect?
-                    if (to.includes('living-shoot-valley@manyfactor.io')) { // TODO: maybe check against an array
+                    if (to.includes('living-shoot-valley@manyfactor.io') || to.includes('james+stonesthrow@hotdang.ca')) { // TODO: maybe check against an array
                         this.notificationService.sendMessage(
                             destination,
                             new FirebaseMessage('You just received an order!', 'Manyfactor.io redirect'), (response: any) => {
