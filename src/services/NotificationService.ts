@@ -34,8 +34,10 @@ export class NotificationService {
         }
 
         message.setFirebaseToken(device.firebaseToken);
-        console.log('payload:', message.getJsonObject());
+        console.log(`sent a message for ${device.name}`);
         
-        this.firebaseAdmin.messaging().send(message.getJsonObject()).then((response: any) => callback(response));
+        this.firebaseAdmin.messaging().send(message.getJsonObject())
+            .then((response: any) => callback(response))
+            .catch(() => callback('Error sending notification'));
     }
 }
