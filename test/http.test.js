@@ -205,3 +205,23 @@ test('Redirects require a name on create and update and retain the trimmed name'
     const list = await api.http('/users/' + user.id + '/redirects', undefined, headers);
     assert.equal((await list.json()).redirects[0].name, 'BankCorp Wire');
 });
+
+test('legacy Redirects keep their routing and gain visible names on upgrade', async t => {
+    const api = await start(t);
+    const { user, headers } = await signedInUser(api);
+    // Recreate the legacy column layout in this test's isolated schema.
+    await api.db.query('ALTER TABLE redirect DROP COLUMN name');
+    await api.db.query('DELETE FROM migrations WHERE name = $1', ['RedirectName1798150000003']);
+    const existing = await api.db.query(`INSERT INTO redirect (source, "sourceType", destination, "destinationType", "userId")
+        VALUES ($1, 'email', 'inbox', 'keep', $3), ($2, 'email', 'inbox', 'keep', $3) RETURNING id, source`,
+    ['billing@example.org', ' \t\n', user.id]);
+    await api.db.runMigrations();
+    const list = await api.http('/users/' + user.id + '/redirects', undefined, headers);
+    const { redirects } = await list.json();
+    for (const { id, source } of existing) {
+        const redirect = redirects.find(row => row.id === id);
+        assert.equal(redirect.source, source);
+        assert.equal(redirect.destination, 'inbox');
+        assert.equal(redirect.name, source.trim() || 'Redirect ' + id);
+    }
+});
