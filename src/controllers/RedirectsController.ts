@@ -6,6 +6,7 @@ import { SourceType } from '../enums/SourceType';
 import { DestinationType } from '../enums/DestinationType';
 
 const fields = z.object({
+    name: z.string().trim().min(1),
     source: z.string().min(1),
     sourceType: z.enum(SourceType),
     sharedSecondarySource: z.string().nullable().optional(),
@@ -35,7 +36,7 @@ export class RedirectsController {
     }
 
     public async updateById(req: Request, res: Response) {
-        const input = fields.partial().safeParse(req.body);
+        const input = fields.partial().required({ name: true }).safeParse(req.body);
         if (!input.success) return res.sendStatus(400);
         const redirect = await this.redirectsService.save(res.locals.jwt.sub, input.data, req.params.id);
         return redirect ? res.status(201).json({ redirect }) : res.sendStatus(404);

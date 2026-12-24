@@ -57,13 +57,13 @@ test('each registered route has an explicit access policy exercised over HTTP', 
     await check('PUT /devices/:id', device, { name: 'Updated' }, 201);
     await check('DELETE /devices/:id', device, undefined, 204);
 
-    const data = { sourceType: 'email', source: 'in@example.org', destinationType: 'keep', destination: 'inbox' };
+    const data = { name: 'QuickBooks', sourceType: 'email', source: 'in@example.org', destinationType: 'keep', destination: 'inbox' };
     const direct = await check('POST /redirects', {}, { ...data, user: id }, 200);
     const { redirect } = await direct.own.json();
     const nested = await check('POST /users/:id/redirects', { id }, { ...data, source: 'second@example.org' }, 200);
     await check('GET /users/:id/redirects', { id }, undefined, 200);
     await check('GET /redirects/:id', { id }, undefined, 200);
-    await check('PUT /redirects/:id', redirect, { destination: 'updated' }, 201);
+    await check('PUT /redirects/:id', redirect, { name: 'BankCorp Wire', destination: 'updated' }, 201);
 
     const deliver = body => api.request('/webhooks/incoming-email', { from: 'sender@example.org', to: data.source, body });
     await deliver('first');

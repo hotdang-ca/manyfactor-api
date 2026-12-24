@@ -53,19 +53,21 @@ export class InboxService {
         return available;
     }
 
-    async list(ids: string[]) {
-        const inbox: Record<string, { id: string; from: string }[]> = {};
+    async list(redirects: Redirect[]) {
+        const names = new Map(redirects.map(r => [r.id, r.name]));
+        const ids = [...names.keys()];
+        const inbox: Record<string, { id: string; from: string; name: string }[]> = {};
         for (const id of ids) inbox[id] = [];
         const rows = await this.db.find(TwoFactorRequest, {
             where: { redirectId: In(ids), status: 'held' }, order: { receivedAt: 'ASC' },
         });
         for (const { id, sender, redirectId } of await this.available(this.db, rows)) {
-            inbox[redirectId].push({ id, from: sender });
+            inbox[redirectId].push({ id, from: sender, name: names.get(redirectId) });
         }
         return inbox;
     }
 
-    async consume(redirectId: string) {
+    async consume({ id: redirectId, name }: Redirect) {
         // Claim rows before wiping RAM so a rolled-back claim can be retried.
         const rows = await this.db.transaction(async db => {
             const held = await db.find(TwoFactorRequest, {
@@ -81,7 +83,7 @@ export class InboxService {
         for (const { id, sender } of rows) {
             const body = this.payloads.consume(id);
             if (body === undefined) missing.push(id);
-            else messages.push({ id, from: sender, body });
+            else messages.push({ id, from: sender, name, body });
         }
         if (missing.length) await this.db.update(TwoFactorRequest, missing, { status: 'expired' });
         return messages;

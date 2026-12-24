@@ -67,7 +67,7 @@ test('an email Redirect forwards via the fake SMS provider without logging the m
     const { request } = api;
     const source = 'redirect@example.org';
     assert.equal((await api.http('/users/' + user.id + '/redirects', {
-        source, sourceType: 'email', destinationType: 'sms', destination: '2025550123',
+        name: 'Payroll', source, sourceType: 'email', destinationType: 'sms', destination: '2025550123',
     }, headers)).status, 200);
     const { marker: body, assertConfidential } = trackPayload(t, api.db);
     await request('/webhooks/incoming-email', { to: source, from: 'sender@example.org', body });
@@ -138,14 +138,14 @@ test('Redirect and inbox access follows the owner for both route forms', async t
     const { http, request } = api;
     const { user, headers } = await signedInUser(api);
     const other = await signedInUser(api, 'other@example.org');
-    const data = { sourceType: 'email', source: 'in@example.org', destinationType: 'keep', destination: 'inbox' };
+    const data = { name: 'QuickBooks', sourceType: 'email', source: 'in@example.org', destinationType: 'keep', destination: 'inbox' };
     const nested = '/users/' + user.id + '/redirects';
     assert.equal((await http(nested, data, other.headers)).status, 403);
     assert.equal((await http('/redirects', { ...data, user: user.id }, other.headers)).status, 403);
     const { redirect } = await (await http('/redirects', data, headers)).json();
     const path = '/redirects/' + redirect.id;
     const inbox = '/webhooks/' + redirect.id;
-    const changes = { destination: 'updated' };
+    const changes = { name: 'BankCorp Wire', destination: 'updated' };
     assert.equal((await http(path, changes, other.headers, 'PUT')).status, 404);
     assert.equal((await http(path, undefined, other.headers, 'DELETE')).status, 404);
     assert.equal((await http('/users/' + other.user.id + path, undefined, other.headers, 'DELETE')).status, 404);
@@ -153,7 +153,7 @@ test('Redirect and inbox access follows the owner for both route forms', async t
     await request('/webhooks/incoming-email', { from: 'sender@example.org', to: data.source, body: 'hello' });
     const read = async path => (await http(path, undefined, headers)).json();
     const [message] = (await read('/webhooks'))[redirect.id];
-    assert.deepEqual(message, { id: message.id, from: 'sender@example.org' });
+    assert.deepEqual(message, { id: message.id, name: 'BankCorp Wire', from: 'sender@example.org' });
     assert.deepEqual(await (await http('/webhooks', undefined, other.headers)).json(), {});
     assert.equal((await http(inbox, undefined, other.headers)).status, 404);
     const item = '/webhooks/' + message.id;
@@ -180,7 +180,7 @@ test('only the purchasing User can use and release a dedicated number', async t 
     const purchase = '/numbers/purchase/+1' + source;
     assert.equal((await http(purchase, {}, headers)).status, 200);
     assert.equal((await http(purchase, {}, other.headers)).status, 403);
-    const data = { source, sourceType: 'sms', destination: 'inbox', destinationType: 'keep' };
+    const data = { name: 'Payroll', source, sourceType: 'sms', destination: 'inbox', destinationType: 'keep' };
     assert.equal((await http('/redirects', data, other.headers)).status, 403);
     assert.equal((await http(path, undefined, other.headers, 'DELETE')).status, 404);
     const created = await http('/redirects', data, headers);
@@ -189,4 +189,19 @@ test('only the purchasing User can use and release a dedicated number', async t 
     const { redirect } = await created.json();
     assert.equal((await http('/redirects/' + redirect.id, undefined, headers, 'DELETE')).status, 204);
     assert.equal((await http(path, undefined, headers, 'DELETE')).status, 200);
+});
+
+test('Redirects require a name on create and update and retain the trimmed name', async t => {
+    const api = await start(t);
+    const { user, headers } = await signedInUser(api);
+    const data = { sourceType: 'email', source: 'in@example.org', destinationType: 'keep', destination: 'inbox' };
+    const create = name => api.http('/redirects', { ...data, name }, headers);
+    for (const name of [undefined, ' \t ']) assert.equal((await create(name)).status, 400);
+    const { redirect } = await (await create(' QuickBooks Online ')).json();
+    assert.equal(redirect.name, 'QuickBooks Online');
+    const update = name => api.http('/redirects/' + redirect.id, { name }, headers, 'PUT');
+    for (const name of [undefined, ' \t ']) assert.equal((await update(name)).status, 400);
+    assert.equal((await (await update(' BankCorp Wire ')).json()).redirect.name, 'BankCorp Wire');
+    const list = await api.http('/users/' + user.id + '/redirects', undefined, headers);
+    assert.equal((await list.json()).redirects[0].name, 'BankCorp Wire');
 });

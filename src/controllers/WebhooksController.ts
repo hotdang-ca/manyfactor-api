@@ -52,13 +52,14 @@ export class WebhooksController {
 
     public async list(req: Request, res: Response) {
         const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
-        return res.json(await this.inbox.list(redirects.map(r => r.id)));
+        return res.json(await this.inbox.list(redirects));
     }
 
     public async getById(req: Request, res: Response) {
         const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
-        if (!redirects.some(r => r.id === req.params.id)) return res.sendStatus(404);
-        return res.set("Cache-Control", "no-store").json(await this.inbox.consume(req.params.id));
+        const redirect = redirects.find(r => r.id === req.params.id);
+        if (!redirect) return res.sendStatus(404);
+        return res.set("Cache-Control", "no-store").json(await this.inbox.consume(redirect));
     }
 
     public async deleteById(req: Request, res: Response) {

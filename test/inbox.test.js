@@ -11,7 +11,7 @@ async function inbox(t, settings, fakes = {}) {
     }, settings);
     const { headers } = await signedInUser(api);
     async function redirect(fields = {}) {
-        const data = { sourceType: 'email', source: 'in@example.org', destinationType: 'keep', destination: 'inbox', ...fields };
+        const data = { name: 'QuickBooks', sourceType: 'email', source: 'in@example.org', destinationType: 'keep', destination: 'inbox', ...fields };
         const response = await api.http('/redirects', data, headers);
         assert.equal(response.status, 200);
         return (await response.json()).redirect.id;
@@ -106,7 +106,7 @@ test('all three webhook sources keep bodies out of PostgreSQL and application ou
         const row = rows.find(r => r.redirectId === id);
         assert.equal(row.sourceType, sourceType);
         assert.equal(row.sender, sender);
-        assert.deepEqual(await api.read(id), [{ id: row.id, from: sender, body: marker + suffix }]);
+        assert.deepEqual(await api.read(id), [{ id: row.id, name: 'QuickBooks', from: sender, body: marker + suffix }]);
     }
     assert.deepEqual(await api.read(forwarded), []);
     await assertConfidential();

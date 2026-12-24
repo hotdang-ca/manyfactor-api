@@ -19,6 +19,9 @@ export class Redirect {
     public id: string;
 
     @Column()
+    public name: string;
+
+    @Column()
     public sourceType: SourceType;
 
     /**
