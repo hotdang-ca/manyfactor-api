@@ -50,9 +50,10 @@ export class NumbersController {
         try {
             const purchaseRecord = await this.numbersService.purchase(phoneNumber, sub);
 
+            if (!purchaseRecord) return res.sendStatus(403);
             return res.status(200).json(purchaseRecord);
-        } catch (err) {
-            return res.status(400).json({ error: err.message });
+        } catch {
+            return res.sendStatus(400);
         }
     }
 
@@ -60,9 +61,10 @@ export class NumbersController {
         const { phoneNumber } = req.params;
         const { sub } = res.locals.jwt;
 
-        // TODO: consider holding on to the number for re-use
         const releaseRecord = await this.numbersService.release(phoneNumber, sub);
         
+        if (releaseRecord === 'in-use') return res.sendStatus(409);
+        if (releaseRecord === null) return res.sendStatus(404);
         const result = {
             deleted: releaseRecord,
         };

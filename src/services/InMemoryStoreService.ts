@@ -26,19 +26,11 @@ export class InMemoryStoreService {
         this._memoryStore.set(key, memoryContents);
     }
 
-    public deleteMemory(redirectId: string): void {
-        this._memoryStore.forEach((content) => {
-            const idx = content.findIndex((c) => c.id === redirectId);
-            if (idx > -1) {
-                let newArray = content;
-                newArray.splice(idx, 1);
-                content = newArray;
-                return;
-            }
-        });
-    }
-
-    public getAllMemories(): any {
-        return this._memoryStore;
+    public deleteMemory(redirectId: string, messageId: string): boolean {
+        const messages = this.getMemory(redirectId);
+        const index = messages.findIndex((message: { id: string }) => message.id === messageId);
+        if (index < 0) return false;
+        messages.splice(index, 1);
+        return true;
     }
 }

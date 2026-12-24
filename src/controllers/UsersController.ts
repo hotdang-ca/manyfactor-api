@@ -1,3 +1,5 @@
+import { ChallengeType } from '../enums/ChallengeType';
+import { z } from 'zod';
 import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
 
@@ -5,55 +7,45 @@ import { UsersService } from "../services/UsersService";
 
 @boundClass
 export class UsersController {
-    private readonly usersService: UsersService;
+    constructor(private readonly usersService: UsersService) {}
 
-    constructor(service: UsersService) {
-        this.usersService = service;
-    }
-    /**
-     * List all users w/o relations
-     */
     public async list(req: Request, res: Response) {
-        const users = await this.usersService.all();
-        return res.json({ users });
-    }
-
-    /**
-     * Create a User record from req.body
-     */
-    public async create(req: Request, res: Response) {
-        const user = await this.usersService.create(req.body);
-        return res.send({ user });
+        const user = await this.usersService.getById(res.locals.jwt.sub);
+        return res.json({ users: user ? [user] : [] });
     }
 
     public async getById(req: Request, res: Response) {
-        const { id } = req.params;
-
-        try {
-            const user = await this.usersService.getById(id);
-            return res.status(200).json({ user });
-        } catch (e) {
-            return res.status(404).json({ error: e.message });
-        }
+        const user = await this.usersService.getById(res.locals.jwt.sub);
+        if (!user) return res.sendStatus(404);
+        return res.json({ user });
     }
 
     public async updateById(req: Request, res: Response) {
-        const { id } = req.params;
-
-        try {
-            const updated = await this.usersService.updateById(id, req.body);
-            return res.status(201).send({ user: updated });
-        } catch (e) {
-            return res.status(404).json({ error: e.message });
-        }
+        const input = z.object({
+            firstName: z.string().trim().min(1),
+            lastName: z.string().trim().min(1),
+            preferredLoginMethod: z.enum(ChallengeType),
+            additionalLoginMethod: z.enum(ChallengeType).nullable(),
+        }).partial().safeParse(req.body);
+        if (!input.success || !Object.keys(input.data).length) return res.sendStatus(400);
+        const user = await this.usersService.updateById(res.locals.jwt.sub, input.data);
+        return res.status(201).json({ user });
     }
 
-    /**
-     * The sign up endpoint. Create's a student, and has
-     * room for additional setup.
-     */
     public async signUp(req: Request, res: Response) {
-        const student = await this.usersService.create(req.body);
-        return res.status(200).send({ student });
+        const input = z.object({
+            email: z.email(),
+            firstName: z.string().trim().min(1),
+            lastName: z.string().trim().min(1),
+        }).safeParse(req.body);
+        if (!input.success) return res.sendStatus(400);
+        const { email, firstName, lastName } = input.data;
+        try {
+            const user = await this.usersService.signUp(email, firstName, lastName);
+            return res.json({ user });
+        } catch (error) {
+            if (error.code === '23505') return res.sendStatus(409);
+            throw error;
+        }
     }
 }

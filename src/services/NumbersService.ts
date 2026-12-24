@@ -1,5 +1,7 @@
 import { Providers } from '../providers';
-import { EntityManager } from "typeorm";
+import { Redirect } from '../entity/Redirect';
+import { SourceType } from '../enums/SourceType';
+import { EntityManager, In } from "typeorm";
 import { PhoneNumber } from "../entity/PhoneNumber";
 
 
@@ -12,52 +14,34 @@ export class NumbersService {
         return numbers[0] || { phoneNumber: undefined };
     }
 
-    public async purchase(number: string, sub: string) {
-        if (!sub) {
-            throw new Error('No subscriber for number.');
-        }
-
-        const { sid, phoneNumber } = await this.providers.purchase(number);
-        if (!sid || !phoneNumber) {
-            throw new Error('Was not able to purchase a number.');
-        }
-
-        const createData = {
-            sid,
-            user: { id: sub },
-            phoneNumber,
-        };
-
-        const created = this.db.getRepository(PhoneNumber).create(createData);
-        await this.db.getRepository(PhoneNumber).save(created);
-
-        return phoneNumber;
-    }
-
-    public async release(phoneNumber: string, sub: string) {
-        // need SID
-
-        // TODO: check that this number isn't used in any redirects
-        const number = await this.db.getRepository(PhoneNumber).findOneOrFail({
-            where: [
-                { 
-                    phoneNumber,
-                    user: { id: sub },
-                }
-            ]
+    public purchase(number: string, sub: string) {
+        return this.db.transaction(async db => {
+            const source = localNumber(number);
+            await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [source]);
+            if (await db.existsBy(PhoneNumber, { phoneNumber: In([source, '+1' + source]) })) return null;
+            const { sid, phoneNumber } = await this.providers.purchase(number);
+            if (!sid || !phoneNumber || localNumber(phoneNumber) !== source) throw new Error('Purchase failed');
+            await db.save(PhoneNumber, { sid, user: { id: sub }, phoneNumber });
+            return phoneNumber;
         });
-
-        const { sid } = number;
-
-        try {
-            const result = await this.providers.release(sid);
-            if (result) {
-                await this.db.getRepository(PhoneNumber).delete(number.id);
-            }
-
-            return result;
-        } catch (e) {
-            return false;
-        }
     }
+
+    public release(phoneNumber: string, sub: string) {
+        return this.db.transaction(async db => {
+            const source = localNumber(phoneNumber);
+            await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [source]);
+            const number = await db.findOneBy(PhoneNumber, {
+                phoneNumber: In([source, '+1' + source]), user: { id: sub },
+            });
+            if (!number) return null;
+            if (await db.existsBy(Redirect, { sourceType: SourceType.SMS, source })) return 'in-use';
+            const released = await this.providers.release(number.sid).catch(() => false);
+            if (released) await db.delete(PhoneNumber, number.id);
+            return released;
+        });
+    }
+}
+
+export function localNumber(number: string) {
+    return number.replace(/^\+?1(?=[0-9]{10}$)/, '');
 }

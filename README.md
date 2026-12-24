@@ -30,7 +30,15 @@ With exported variables, use npm run db:migrate and npm start. GET /api/v1/healt
 - Supply YUBICO_CLIENT_ID and the base64 YUBICO_SECRET.
 - Optional ORDER_RECIPIENTS and ORDER_SENDERS are comma-separated addresses for the existing custom order notification. Either list can trigger it. Empty lists disable this special case.
 
-The old ormconfig.json is ignored. Replace any previously committed credentials before deployment. Authentication and authorization hardening is tracked in issue #19.
+The old ormconfig.json is ignored. Replace any previously committed credentials before deployment. Run migrations before switching traffic. Existing sessions and outstanding Login Challenges are invalidated. Legacy devices have no trustworthy owner and must be registered again, then linked to the User's Auth Factor or Redirect.
+
+## Browser authentication
+
+Use the /api/v1 prefix. POST /auth/signup accepts email, firstName and lastName in one transaction. It replaces POST /auth/new and POST /users. POST /auth/signin with email returns the Auth Factor ID, email, User ID and preferred login method.
+
+POST /challenges/new with type and sub (the User ID). The API uses the enrolled destination. POST /challenges/validate with sub, principal (email) and challengeResponse. Login Challenges expire after five minutes and a newer challenge replaces the previous one. Successful validation returns a 30-minute x-access-token response header. Send it on protected requests. The legacy FIDO2 flow expects the HTTPS origin at RP_ID.
+
+GET /webhooks lists inbox messages grouped by owned Redirect ID. GET /webhooks/:id takes a Redirect ID and DELETE /webhooks/:id takes a message ID. Delete a dedicated SMS Redirect before releasing its number.
 
 ## Local checks
 

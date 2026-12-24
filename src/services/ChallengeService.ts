@@ -1,128 +1,38 @@
-import { EntityManager } from 'typeorm';
-import { Challenge } from "../entity/Challenge";
-import { ChallengeType } from '../enums/ChallengeType';
+import { EntityManager, MoreThan } from 'typeorm';
+import { Challenge } from '../entity/Challenge';
+import { Credential } from '../entity/Credential';
+import { User } from '../entity/User';
 
 export class ChallengeService {
-    constructor(private readonly db: EntityManager) {}
+    constructor(private readonly db: EntityManager, private readonly now: () => number) {}
 
-    public async create(data: Challenge): Promise<Challenge> {
-        // delete all existing
-        const { destination } = data;
-
-        await this.db.getRepository(Challenge)
-            .createQueryBuilder()
-            .delete()
-            .from(Challenge)
-            .where("destination = :destination", { destination })
-            .execute();
-
-        const created = this.db.getRepository(Challenge).create(data);
-        const result = await this.db.getRepository(Challenge).save(created);
-
-        return result;
+    public async create(data: Pick<Challenge, 'type' | 'destination' | 'sub' | 'challenge' | 'hotpCounter'>) {
+        return this.db.transaction(async db => {
+            await db.findOneOrFail(User, { where: { id: data.sub }, lock: { mode: 'pessimistic_write' } });
+            await db.delete(Challenge, { sub: data.sub });
+            return db.save(Challenge, { ...data, expiresAt: new Date(this.now() + 5 * 60000) });
+        });
     }
 
-    public async getChallenge(principal: string, challenge: string): Promise<Challenge> {
+    public get(sub: string) {
+        return this.db.findOneBy(Challenge, { sub, expiresAt: MoreThan(new Date(this.now())) });
+    }
 
-        let challengeResponse: Challenge = await this.db.getRepository(Challenge).findOne(
-            {
-                where: [
-                    { 
-                        challenge,
-                        destination: principal,
-                    }
-                ]
+    public async consume(challenge: Challenge, credential: Credential, counter?: number) {
+        return this.db.transaction(async db => {
+            // A factor change during verification invalidates the proof.
+            const current = await db.findOne(Credential, {
+                where: { id: credential.id }, lock: { mode: 'pessimistic_write' },
+            });
+            if (!current || current.updatedAt.getTime() !== credential.updatedAt.getTime()) return false;
+            const result = await db.delete(Challenge, {
+                id: challenge.id, expiresAt: MoreThan(new Date(this.now())),
+            });
+            if (!result.affected) return false;
+            if (counter !== undefined) {
+                await db.update(Credential, current.id, { fidoCounter: String(counter) });
             }
-        );
-
-        if (!challengeResponse) {
-
-            // maybe it's a yubikey?
-            challengeResponse = await this.db.getRepository(Challenge).findOne(
-                {
-                    where: [
-                        {
-                            type: ChallengeType.YUBIKEYOTP,
-                            destination: principal
-                        }
-                    ]
-                }
-            );
-
-            if (!challengeResponse) {
-                throw new Error('Did not find this challenge.');
-            }
-        }
-
-
-        return challengeResponse;
-    }
-
-    public async remove(challenge: Challenge): Promise<void> {
-        await this.db.getRepository(Challenge).delete(challenge.id);
-        // TODO: we will remove the challenge, but we should log the event
-        // TODO: remove, but based on the type
-    }
-
-    public async updateById(challengeId: string, updateData: Challenge): Promise<Challenge> {
-        const challenge = await this.db.getRepository(Challenge).findOne({ where: { id: challengeId } });
-        if (!challenge) {
-            throw new Error("No such challenge");
-        }
-
-        this.db.getRepository(Challenge).merge(challenge, updateData);
-        const result = await this.db.getRepository(Challenge).save(challenge);
-        return result;
-    }
-
-    public async getByEmail(email: string): Promise<Challenge> {
-        const challenge: Challenge = await this.db.getRepository(Challenge).findOne(
-            {
-                where: [
-                    { destination: email }
-                ],
-            },
-        );
-
-        if (!challenge) {
-            throw new Error('Failed Challenge Response');
-        }
-
-        return challenge;
-    }
-
-    public async getByChallengeId(challengeId: string): Promise<Challenge> {
-        const challenge: Challenge = await this.db.getRepository(Challenge).findOneOrFail(
-            {
-                where: [
-                    {
-                        challenge: challengeId,
-                        type: ChallengeType.FIDO,
-                    },
-                ],
-            },
-        );
-
-        if (!challenge) {
-            throw new Error('Failed Challenge Response');
-        }
-
-        return challenge;
-    }
-
-    public async getBySMS(sms: string): Promise<Challenge> {
-        const challenge: Challenge = await this.db.getRepository(Challenge).findOne(
-            {
-                where: [
-                    { destination: sms }
-                ],
-            },
-        );
-
-        if (!challenge) {
-            throw new Error('Failed Challenge Response');
-        }
-
-        return challenge;
+            return true;
+        });
     }
 }

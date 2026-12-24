@@ -1,52 +1,33 @@
+import { Challenge } from '../entity/Challenge';
 import { Credential } from "../entity/Credential"
 import { EntityManager } from 'typeorm';
 
 export class CredentialsService {
     constructor(private readonly db: EntityManager) {}
 
-    public async create(credentialData: Credential): Promise<Credential> {
-        const created = this.db.getRepository(Credential).create(credentialData);
-        const result = await this.db.getRepository(Credential).save(created);
-
-        return result;
+    public forUser(id: string) {
+        return this.db.findOne(Credential, { where: { user: { id } }, relations: ['user'] });
     }
 
-    public async getById(credentialId: string): Promise<Credential> {
-        const credential: Credential = await this.db.getRepository(Credential)
-            .findOneOrFail({ where: { id: credentialId }, relations: [ 'user' ]});
-
-        if (!credential) {
-            throw new Error("No such credential.");
-        }
-
-        return credential;
+    public getById(id: string) {
+        return this.db.findOne(Credential, { where: { id }, relations: ['user'] });
     }
 
-    public async updateById(credentialId: string, updateData: Credential): Promise<Credential> {
-        const credential = await this.db.getRepository(Credential).findOne({ where: { id: credentialId } });
-        if (!credential) {
-            throw new Error("No such credential");
-        }
-
-        this.db.getRepository(Credential).merge(credential, updateData);
-        const result = await this.db.getRepository(Credential).save(credential);
-        return result;
+    public async update(factor: Credential, changes: Partial<Credential>) {
+        await this.db.transaction(async db => {
+            await db.update(Credential, factor.id, changes);
+            await db.delete(Challenge, { sub: factor.user.id });
+        });
+        return this.getById(factor.id);
     }
 
-    public async getByEmail(email: string): Promise<Credential> {
-        const credential: Credential = await this.db.getRepository(Credential).findOne(
-            {
-                where: [
-                    { email }
-                ],
-                relations: ['user'],
-            },
-        );
-
-        if (!credential) {
-            throw new Error("No such credential.");
-        }
-
-        return credential;
+    public getByEmail(email: string) {
+        return this.db.findOne(Credential, { where: { email }, relations: ['user'] });
     }
+}
+
+export function factorProfile(factor: Credential) {
+    if (!factor) return null;
+    const { id, email, sms, deviceId } = factor;
+    return { id, email, sms, deviceId, hasYubikey: !!factor.yubikeyIdentifier, hasFido: !!factor.fidoPublicKey };
 }

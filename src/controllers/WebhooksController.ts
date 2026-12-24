@@ -51,15 +51,20 @@ export class WebhooksController {
     }
 
     public async list(req: Request, res: Response) {
-        return res.status(200).json(this.inMemoryStoreService.getAllMemories());
+        const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
+        return res.json(Object.fromEntries(redirects.map(({ id }) => [id, this.inMemoryStoreService.getMemory(id)])));
     }
 
     public async getById(req: Request, res: Response) {
-        return res.status(200).json(this.inMemoryStoreService.getMemory(req.params.id));
+        const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
+        if (!redirects.some(r => r.id === req.params.id)) return res.sendStatus(404);
+        return res.json(this.inMemoryStoreService.getMemory(req.params.id));
     }
 
     public async deleteById(req: Request, res: Response) {
-        return res.status(204).json(this.inMemoryStoreService.deleteMemory(req.params.id));
+        const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
+        const deleted = redirects.some(r => this.inMemoryStoreService.deleteMemory(r.id, req.params.id));
+        return res.sendStatus(deleted ? 204 : 404);
     }
 
     public async incomingEmail(req: Request, res: Response) {
@@ -153,7 +158,7 @@ export class WebhooksController {
             await this.webhooksService.sendSms(destination, body);
         } else if (destinationType === DestinationType.DEVICE) {
             const text = order ? 'You just received an order!' : body;
-            await this.notificationService.sendMessage(destination, new FirebaseMessage(text, 'Manyfactor.io redirect'));
+            await this.notificationService.sendMessage(redirect.user.id, destination, new FirebaseMessage(text, 'Manyfactor.io redirect'));
         } else if (destinationType === DestinationType.KEEP) {
             // do nothing, we'll just keep it on the server
         } else {

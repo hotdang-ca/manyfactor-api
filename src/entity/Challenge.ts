@@ -9,14 +9,13 @@ import {
 
 import { ChallengeType } from "../enums/ChallengeType";
 
-// TODO: implement expiration
 @Entity()
 export class Challenge {
     @PrimaryGeneratedColumn('uuid')
     public id: string;
 
     @Column()
-    public type: ChallengeType;
+    public type: ChallengeType | 'enrollment';
 
     /**
      * The destination for the challenge type.
@@ -47,6 +46,9 @@ export class Challenge {
      */
     @Column()
     public hotpCounter?: number;
+
+    @Column({ type: 'timestamptz' })
+    public expiresAt: Date;
 
     @CreateDateColumn()
     public createdAt: Date;

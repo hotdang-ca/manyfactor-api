@@ -17,5 +17,6 @@ export class Device {
     @CreateDateColumn()
     public updatedAt: Date;
     
-    // TODO: add links to a user, possibly also credential and redirect
+    @Column({ type: 'uuid', nullable: true })
+    public userId: string;
 }

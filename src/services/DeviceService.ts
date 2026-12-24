@@ -1,33 +1,25 @@
-import { EntityManager } from "typeorm";
-import { Device } from "../entity/Device";
+import { EntityManager } from 'typeorm';
+import { Device } from '../entity/Device';
+
+type DeviceFields = Partial<Pick<Device, 'name' | 'firebaseToken'>>;
 
 export class DeviceService {
     constructor(private readonly db: EntityManager) {}
-    public async create(createData: Device): Promise<Device> {
-        const created = this.db.getRepository(Device).create(createData);
-        const result = await this.db.getRepository(Device).save(created);
-        return result;
+
+    public create(userId: string, fields: DeviceFields) {
+        return this.db.save(Device, { ...fields, userId });
     }
 
-    public async updateById(deviceId: string, updateData: Device): Promise<Device> {
-        const device = await this.db.getRepository(Device).findOne({ where: { id: deviceId } });
-        if (!device) {
-            throw new Error("No such redirect");
-        }
-
-        this.db.getRepository(Device).merge(device, {
-            ...updateData,
-        });
-
-        const updated = await this.db.getRepository(Device).save(device);
-        return updated;
+    public async updateById(id: string, userId: string, fields: DeviceFields) {
+        await this.db.update(Device, { id, userId }, fields);
+        return this.getById(id, userId);
     }
 
-    public async removeById(deviceId: string): Promise<void> {
-        await this.db.getRepository(Device).delete(deviceId);
+    public async removeById(id: string, userId: string) {
+        return (await this.db.delete(Device, { id, userId })).affected;
     }
 
-    public async getById(deviceId: string): Promise<Device> {
-        return this.db.getRepository(Device).findOne({ where: { id: deviceId } });
+    public getById(id: string, userId: string) {
+        return this.db.findOneBy(Device, { id, userId });
     }
 }

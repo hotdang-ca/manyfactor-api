@@ -1,267 +1,120 @@
 import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
+import { randomInt } from 'node:crypto';
+import { z } from 'zod';
+import { Credential } from '../entity/Credential';
 import { hotp } from 'otplib';
 import { AppConfig, Providers } from '../providers';
-const { Fido2Lib } = require('fido2-lib');
+import { Fido2 } from '../utils/fido2-utils';
 
 import { ChallengeService } from "../services/ChallengeService";
 import { ChallengeType } from "../enums/ChallengeType";
 import { CredentialsService } from "../services/CredentialsService";
-import { valiateFido2ChallengeResponse } from "../utils/fido2-utils";
+
 import { NotificationService } from "../services/NotificationService";
 import { FirebaseMessage } from "../models/FirebaseMessage";
 
 @boundClass
 export class ChallengeController {
-    private readonly f2l: any;
-
     constructor(
         private readonly challengeService: ChallengeService,
         private readonly credentialsService: CredentialsService,
         private readonly notificationService: NotificationService,
         private readonly providers: Pick<Providers, 'sms' | 'email' | 'verifyOtp'>,
         private readonly config: AppConfig,
-    ) {
-        const fido2LibOptions = {
-            timeout: 60 * 1000,
-            rpId: config.rpId,
-            rpName: `Manyfactor.io`,
-            attestation: 'direct',
-            cryptoParams: [ -7 ],
-            authenticatorAttachment: 'cross-platform',
-            authenticatorUserVerification: 'discouraged'
-        };
-        this.f2l = new Fido2Lib(fido2LibOptions);
+        private readonly fido: Fido2,
+        private readonly issue: (res: Response, sub: string, principal: string) => Response,
+    ) {}
+
+    private destination(type: ChallengeType, factor: Credential) {
+        switch (type) {
+            case ChallengeType.EMAIL: return factor.email;
+            case ChallengeType.SMS: return factor.sms;
+            case ChallengeType.DEVICE: return factor.deviceId;
+            case ChallengeType.YUBIKEYOTP: return factor.yubikeyIdentifier && factor.email;
+            case ChallengeType.FIDO: return factor.fidoPublicKey && factor.fidoCredentialId && factor.email;
+        }
     }
 
-    /**
-     * Create a Challenge record from req.body
-     */
     public async create(req: Request, res: Response) {
-        try {
-            // get a token to store
-            const [hotpOtp, count] = this.getChallengeToken();
-            
-            const challenge = await this.challengeService.create({
-                ...req.body,
-                challenge: hotpOtp,
-                hotpCounter: count,
-            });
-
-            const body = `${challenge.challenge} is your Manyfactor.io One Time Password`;
-            switch (challenge.type) {
-                case ChallengeType.YUBIKEYOTP:
-                    // clear unnecessary challenge data
-                    await this.challengeService.updateById(challenge.id, {
-                        ...challenge,
-                        challenge: ChallengeType.YUBIKEYOTP,
-                        hotpCounter: 0,
-                    });
-                    return res.status(200).send({ status: 'ok' }); // TODO: of course, don't send the whole challenge...
-                case ChallengeType.EMAIL:
-                    await this.providers.email(challenge.destination, 'Your Manyfactor.io One Time Password', body);
-                    break;
-                case ChallengeType.SMS:
-                    await this.providers.sms('+1' + challenge.destination, body);
-                    break;
-                case ChallengeType.DEVICE:
-                    await this.notificationService.sendMessage(challenge.destination,
-                        new FirebaseMessage(body, 'Manyfactor.io Authentication'));
-                    break;
-                default:
-                    throw new Error(`No configuration for challenge ${challenge.type}`);
-            }
-            return res.status(200).send({ status: 'ok', challenge });
-        } catch (e) {
-            return res.status(400).json({ error: e.message });
+        const { type, sub } = req.body;
+        if (!z.uuid().safeParse(sub).success || type === ChallengeType.FIDO) return res.sendStatus(400);
+        const factor = await this.credentialsService.forUser(sub);
+        const destination = factor && this.destination(type, factor);
+        if (!destination || (req.body.destination !== undefined && req.body.destination !== destination)) {
+            return res.sendStatus(400);
         }
+        const hotpCounter = randomInt(2 ** 31);
+        const challenge = type === ChallengeType.YUBIKEYOTP ? type : hotp.generate(this.config.hotpSecret, hotpCounter);
+        const record = await this.challengeService.create({ type, destination, sub: factor.user.id, challenge, hotpCounter });
+        const body = challenge + ' is your Manyfactor.io One Time Password';
+        try {
+            if (type === ChallengeType.EMAIL) {
+                await this.providers.email(destination, 'Your Manyfactor.io One Time Password', body);
+            } else if (type === ChallengeType.SMS) {
+                await this.providers.sms('+1' + destination, body);
+            } else if (type === ChallengeType.DEVICE) {
+                await this.notificationService.sendMessage(factor.user.id, destination, new FirebaseMessage(body, 'Manyfactor.io Authentication'));
+            }
+        } catch {
+            await this.challengeService.consume(record, factor);
+            return res.sendStatus(502);
+        }
+        return res.json({ status: 'ok' });
     }
 
-    /**
-     * Validate a HOTP challenge
-     */
     public async validate(req: Request, res: Response) {
-        try {
-            const { challengeResponse, principal } = req.body;
-
-            const challenge = await this.challengeService.getChallenge(principal, challengeResponse);
-
-            if (!challenge) {
-                return res.status(400).json({ error: 'Failed challenge'});
-            }
-
-
-            switch (challenge.type) {
-                case ChallengeType.YUBIKEYOTP:
-                    if (!req.body.yubotp) {
-                        throw new Error('Missing Yubikey OTP');
-                    }
-
-                    // we have an already-played yubikey otp in the database; compare against this user's credentials, and that it is valid.
-                    const validYubikeyChallenge = await this.validateYubiOtp(req.body.yubotp, challenge.destination);
-
-                    if (validYubikeyChallenge) {
-                        await this.challengeService.remove(challenge);
-
-                        return res.status(200).json({
-                            status: 'success',
-                            sub: challenge.sub,
-                            principal: challenge.destination,
-                        });
-                    } else {
-                        return res.status(401).json({
-                            status: 'failed',
-                            message: 'Yubikey identifiers did not match',
-                        });
-                    }
-                case ChallengeType.EMAIL:
-                    const validEmailChallenge = this.validateHotp(challenge.challenge, challenge.hotpCounter);
-                    if (validEmailChallenge) {
-                        // delete the challenge
-                        await this.challengeService.remove(challenge);
-
-                        return res.status(200).json({
-                            status: 'success',
-                            sub: challenge.sub,
-                            principal: challenge.destination,
-                        });
-                    }
-
-                    return res.status(400).json({ error: 'failed challenge'});
-                case ChallengeType.SMS:
-                    const validSmsChallenge = this.validateHotp(challenge.challenge, challenge.hotpCounter);
-                    if (validSmsChallenge) {
-                        // delete the challenge
-                        await this.challengeService.remove(challenge);
-
-                        return res.status(200).json({
-                            status: 'success',
-                            sub: challenge.sub,
-                            principal: challenge.destination,
-                        });
-                    }
-
-                    return res.status(400).json({ error: 'failed challenge'});
-                case ChallengeType.DEVICE:
-                    const validDeviceChallenge = this.validateHotp(challenge.challenge, challenge.hotpCounter);
-                    if (validDeviceChallenge) {
-                        // delete the challenge
-                        await this.challengeService.remove(challenge);
-
-                        return res.status(200).json({
-                            status: 'success',
-                            sub: challenge.sub,
-                            principal: challenge.destination, 
-                        });
-                    }
-
-                    return res.status(400).json({ error: 'failed challenge'});
-                default:
-                    throw new Error(`No configuration for challenge ${challenge.type}`);
-                }
-        } catch (e) {
-            return res.status(400).json({ error: e.message });
+        const { sub, principal, challengeResponse, yubotp } = req.body;
+        const failed = () => res.status(401).json({ status: 'failed' });
+        if (!z.uuid().safeParse(sub).success || typeof challengeResponse !== 'string') return failed();
+        const record = await this.challengeService.get(sub);
+        if (!record || record.type === 'enrollment' || record.type === ChallengeType.FIDO || challengeResponse !== record.challenge) return failed();
+        const factor = await this.credentialsService.forUser(sub);
+        if (!factor || this.destination(record.type, factor) !== record.destination ||
+            (principal !== record.destination && principal !== factor.email)) return failed();
+        if (record.type === ChallengeType.YUBIKEYOTP) {
+            if (!yubotp || typeof yubotp !== 'string') return failed();
+            const identity = await this.providers.verifyOtp(yubotp).catch(() => '');
+            if (!identity || identity !== factor.yubikeyIdentifier) return failed();
+        } else if (!hotp.check(challengeResponse, this.config.hotpSecret, record.hotpCounter)) {
+            return failed();
         }
+        if (!await this.challengeService.consume(record, factor)) return failed();
+        return this.issue(res, record.sub, record.destination);
     }
 
     public async getFido2EnrollmentOptions(req: Request, res: Response) {
-        const { userId } = req.params;
-        // TODO: validate user?
-        
-        let registrationOptions = await this.f2l.attestationOptions();
-        const b64encodedChallenge = Buffer.from(registrationOptions.challenge).toString('base64');
-
-        // TODO: store the challenge... we'll have to verify later
-        // console.log(`FIDO2 CHALLENGE: ${b64encodedChallenge}`);
-
-        res.status(200).json({
-            ...registrationOptions,
-            challenge: b64encodedChallenge,
-            user: {
-                id: userId,
-                name: userId, // this seems required
-                displayName: 'You',
-            },
-            authenticatorSelectionCriteria: undefined,
-            authenticatorSelection: {
-                authenticatorAttachment: 'cross-platform', // TODO: make any type, or use 'platform' in a different endpoint
-                userVerification: 'discouraged',
-            }
-        });
+        return res.json(await this.fido.enrollmentOptions(res.locals.jwt.sub));
     }
 
     public async getFido2ChallengeOptions(req: Request, res: Response) {
-        const assertionOptions = await this.f2l.assertionOptions();
-        const b64encodedChallenge = Buffer.from(assertionOptions.challenge).toString('base64');
-        
-        const { challengeId } = req.params;
-        const credentials = await this.credentialsService.getById(challengeId);
-
-        // insert a challenge
-        const challenge: any = {
-            challenge: credentials.fidoCredentialId,
-            destination: credentials.user.id,
-            sub: credentials.email,
-            type: ChallengeType.FIDO,
-            hotpCounter: 0,
-        };
+        const factor = await this.credentialsService.getById(req.params.challengeId);
+        if (!factor?.user || !this.destination(ChallengeType.FIDO, factor)) return res.sendStatus(404);
+        const options = await this.fido.assertionOptions();
+        const { challenge } = options;
         await this.challengeService.create({
-            ...challenge,
+            challenge, destination: factor.email, sub: factor.user.id, type: ChallengeType.FIDO, hotpCounter: 0,
         });
-
-        return res.status(200).json({
-            publicKey: {
-                ...assertionOptions,
-                challenge: b64encodedChallenge,
-                 allowCredentials: [{ // if multiple keys, consider adding to the array
-                    id: credentials.fidoCredentialId,
-                    type: 'public-key',
-                    transports: ['usb', 'ble', 'nfc'], // optional
-                }],
-            }
-        });
+        return res.json({ publicKey: {
+            ...options, challenge, allowCredentials: [{ id: factor.fidoCredentialId, type: 'public-key' }],
+        } });
     }
 
     public async validateFido2ChallengeResponse(req: Request, res: Response) {
-        const { challengeResponse, principal } = req.body;
-        const challenge = await this.challengeService.getByChallengeId(challengeResponse.id);
-        // TODO: validation thingies
-
-        const credential = await this.credentialsService.getByEmail(principal);
-        if (!credential.fidoPublicKey)
-            throw new Error("Could not read stored credential public key");
-
-        valiateFido2ChallengeResponse(challengeResponse, this.config.rpId);
-
-        await this.challengeService.remove(challenge);
-
-        return res.status(200).json({
-            status: 'success',
-            sub: challenge.sub,
-            principal: challenge.destination,
-        });
-    }
-
-    // TODO: move to a separate controller
-    private getChallengeToken(): [string, number] {
-        const secret = this.config.hotpSecret;
-        const counter = Math.floor(Math.random() * 1000);
-
-        const hotpToken = hotp.generate(secret, counter);
-        return [hotpToken, counter];
-    }
-
-    private validateHotp(token: string, counter: number): boolean {
-        const secret = this.config.hotpSecret;
-        const isValid = hotp.check(token, secret, counter);
-
-        return isValid;
-    }
-
-    private async validateYubiOtp(otp: string, destination: string): Promise<boolean> {
-        const identity = await this.providers.verifyOtp(otp).catch(() => '');
-        if (!identity) return false;
-        const credential = await this.credentialsService.getByEmail(destination);
-        return identity === credential.yubikeyIdentifier;
+        const { sub, principal, challengeResponse } = req.body;
+        if (!z.uuid().safeParse(sub).success) return res.sendStatus(401);
+        const record = await this.challengeService.get(sub);
+        if (record?.type !== ChallengeType.FIDO || principal !== record.destination) return res.sendStatus(401);
+        const factor = await this.credentialsService.forUser(sub);
+        if (!factor || this.destination(record.type, factor) !== principal ||
+            challengeResponse?.id !== factor.fidoCredentialId) return res.sendStatus(401);
+        let counter: number;
+        try {
+            counter = await this.fido.verify(factor, record.challenge, challengeResponse);
+        } catch {
+            return res.sendStatus(401);
+        }
+        if (!await this.challengeService.consume(record, factor, counter)) return res.sendStatus(401);
+        return this.issue(res, record.sub, record.destination);
     }
 }
