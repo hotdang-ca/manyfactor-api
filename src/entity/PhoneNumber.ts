@@ -24,7 +24,7 @@ export class PhoneNumber {
     /**
      * The user owning this number
      */
-    @ManyToOne(type => User, user => user.phoneNumbers)
+    @ManyToOne(() => User, user => user.phoneNumbers)
     public user: User;
 
     @Column()

@@ -13,7 +13,7 @@ export class CredentialsController {
     /**
      * Create a Credential record from req.body
      */
-    public async create(req: Request, res: Response, next: any) {
+    public async create(req: Request, res: Response) {
         try {
             const credential = await this.credentialsService.create(req.body);
             return res.send({ credential });
@@ -55,7 +55,6 @@ export class CredentialsController {
             const updated = await this.credentialsService.updateById(id, payload);
             return res.status(201).json({ credential: updated });
         } catch (e) {
-            console.log('error', e);
             return res.status(404).json({ error: e.message });
         }
     }
@@ -63,7 +62,6 @@ export class CredentialsController {
     public async login(req: Request, res: Response) {
         const { email } = req.body;
         if (!email) {
-            console.log('bad inputs.');
             return res.status(500).json({ error: 'Bad inputs' });
         }
 

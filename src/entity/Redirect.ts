@@ -52,7 +52,7 @@ export class Redirect {
     @Index()
     public destination: string;
 
-    @ManyToOne(type => User, user => user.redirects)
+    @ManyToOne(() => User, user => user.redirects)
     public user: User;
 
     @CreateDateColumn()

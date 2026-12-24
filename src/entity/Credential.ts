@@ -53,7 +53,7 @@ export class Credential {
     public fidoPublicKey?: string;  // todo: consider storing in a different table, linked by id
 
     // specify inverse side as a second parameter
-    @OneToOne(type => User, user => user.credential) 
+    @OneToOne(() => User, user => user.credential)
     user: User;
 
     @CreateDateColumn()

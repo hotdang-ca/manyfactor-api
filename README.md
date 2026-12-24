@@ -32,15 +32,25 @@ With exported variables, use npm run db:migrate and npm start. GET /api/v1/healt
 
 The old ormconfig.json is ignored. Replace any previously committed credentials before deployment. Authentication and authorization hardening is tracked in issue #19.
 
-## HTTP tests
+## Local checks
 
-Use a dedicated PostgreSQL database whose name ends in _test. The role must be able to create schemas. Omit the options query parameter so the test harness controls the schema search path. Each test runs the migrations in its own randomly named schema and drops that schema on completion. Tests use fake providers, an injectable clock and an ephemeral loopback HTTP port. No live provider settings are needed.
+After `npm ci`, run these commands from the API repository. Docker Compose v2 starts a disposable PostgreSQL 16 database. The test server binds to a random loopback port and stores its generated connection URL in the ignored file `.env.test.generated`.
 
 ```sh
-createdb manyfactor_test
-export TEST_DATABASE_URL=postgres://localhost:5432/manyfactor_test
-npm run typecheck
-npm test
+npm run db:test:up
+npm run doctor
+npm run check
+npm run db:test:down
 ```
 
-For a single file after building, run node --test test/http.test.js or node --test test/startup.test.js.
+- `doctor` checks Node, installed dependencies, database connectivity and permission to create schemas.
+- `check` runs ESLint, TypeScript and the full test suite. For a single file, build with `npm run ts:build` and run `node --test test/http.test.js` or `node --test test/startup.test.js`.
+- `db:test:down` removes the test container, its temporary data and the generated URL. The test Compose project is separate from the deployment stack.
+
+An exported `TEST_DATABASE_URL` takes precedence over the generated URL. To use an existing PostgreSQL server, select a dedicated database ending in `_test` and omit the `options` query parameter. Its role needs permission to create schemas. Skip both Compose commands in this case.
+
+Each HTTP test runs migrations in a fresh schema and drops that schema on completion. Tests use fake providers, an injectable clock and an ephemeral loopback HTTP port. Live provider settings are unnecessary.
+
+## Continuous integration
+
+On pushes and pull requests, GitHub Actions runs the checks against PostgreSQL 16, builds the Docker image and scans the checkout with Gitleaks. For events with a base commit it also scans the incoming commit range. The workflow reads the Node version from `.nvmrc`.

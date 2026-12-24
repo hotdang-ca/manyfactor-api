@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: manyfactor_test
+      POSTGRES_PASSWORD: ${MF_TEST_PASSWORD:-}
+    ports:
+      - "127.0.0.1::5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d manyfactor_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30

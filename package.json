@@ -14,7 +14,12 @@
     "ts:build": "npm run ts:clean && tsc",
     "ts:clean": "rm -rf dist/",
     "typecheck": "tsc --noEmit",
-    "test": "npm run ts:build && node --test test/*.test.js"
+    "test": "npm run ts:build && node --test test/*.test.js",
+    "lint": "eslint . --max-warnings=0",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "db:test:up": "node scripts/test-db.cjs up",
+    "db:test:down": "node scripts/test-db.cjs down",
+    "doctor": "node scripts/doctor.cjs"
   },
   "author": "James Perih <james@fourandahalfgiraffes.ca>",
   "license": "UNLICENSED",
@@ -40,8 +45,10 @@
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.0.0",
+    "eslint": "^10.17.0",
     "nodemon": "^3.1.10",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.77.0"
   },
   "engines": {
     "node": "24.x"

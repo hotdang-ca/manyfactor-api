@@ -18,7 +18,7 @@ export class SharedPhoneNumber {
     @Column()
     public ExpiresAt: Date;
 
-    @ManyToMany(type => User, user => user.sharedPhoneNumbers)
+    @ManyToMany(() => User, user => user.sharedPhoneNumbers)
     @JoinTable()
     public users: User[];
 

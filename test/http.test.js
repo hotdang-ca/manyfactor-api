@@ -13,9 +13,7 @@ const config = { jwtSecret: randomUUID(), hotpSecret: randomUUID(), rpId: 'local
 
 async function start(t, fakes = {}) {
     const { database } = require('../dist/database');
-    const url = process.env.TEST_DATABASE_URL;
-    assert.ok(url && new URL(url).pathname.endsWith('_test'), 'Set TEST_DATABASE_URL to a dedicated *_test database');
-    assert.ok(!new URL(url).searchParams.has('options'), 'Remove options from TEST_DATABASE_URL to isolate migrations');
+    const url = require('../scripts/test-db.cjs').testDatabaseUrl();
     const schema = 'test_' + randomUUID().replaceAll('-', '');
     const db = await database(url, schema).initialize();
     t.after(async () => {
@@ -133,5 +131,13 @@ test('number search reports an unavailable provider and keeps serving requests',
     });
     const response = await http('/numbers/any');
     assert.equal(response.status, 502);
+    assert.deepEqual(await request('/health'), { status: 'ok' });
+});
+
+test('a rejected route returns a generic error and leaves the API running', async t => {
+    const { http, request } = await start(t);
+    const response = await http('/devices/invalid-uuid');
+    assert.equal(response.status, 500);
+    assert.deepEqual(await response.json(), { error: 'Internal server error' });
     assert.deepEqual(await request('/health'), { status: 'ok' });
 });

@@ -223,7 +223,7 @@ export class ChallengeController {
     }
 
     public async validateFido2ChallengeResponse(req: Request, res: Response) {
-        const { challengeResponse, principal, sub } = req.body;        
+        const { challengeResponse, principal } = req.body;
         const challenge = await this.challengeService.getByChallengeId(challengeResponse.id);
         // TODO: validation thingies
 
@@ -231,7 +231,7 @@ export class ChallengeController {
         if (!credential.fidoPublicKey)
             throw new Error("Could not read stored credential public key");
 
-        const hash = valiateFido2ChallengeResponse(challengeResponse, this.config.rpId);
+        valiateFido2ChallengeResponse(challengeResponse, this.config.rpId);
 
         await this.challengeService.remove(challenge);
 

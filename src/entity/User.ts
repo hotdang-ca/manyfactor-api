@@ -25,17 +25,17 @@ export class User {
     @Column()
     public lastName: string;
 
-    @OneToOne(type => Credential, credential => credential.user)
+    @OneToOne(() => Credential, credential => credential.user)
     @JoinColumn()
     credential: Credential;
 
-    @OneToMany(type => Redirect, redirect => redirect.user)
+    @OneToMany(() => Redirect, redirect => redirect.user)
     public redirects: Redirect[];
     
     /**
      * Phone numbers provisioned by the user
     */
-    @OneToMany(type => PhoneNumber, phoneNumber => phoneNumber.user)
+    @OneToMany(() => PhoneNumber, phoneNumber => phoneNumber.user)
     public phoneNumbers: PhoneNumber[];
     
     @Column({
@@ -48,7 +48,7 @@ export class User {
     })
     public additionalLoginMethod?: ChallengeType;
 
-    @ManyToMany(type => SharedPhoneNumber, sharedPhoneNumber => sharedPhoneNumber.users)
+    @ManyToMany(() => SharedPhoneNumber, sharedPhoneNumber => sharedPhoneNumber.users)
     public sharedPhoneNumbers: SharedPhoneNumber[];
     
     @CreateDateColumn()

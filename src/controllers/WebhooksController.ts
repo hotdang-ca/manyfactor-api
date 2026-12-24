@@ -2,14 +2,12 @@ import { AppConfig } from '../providers';
 import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
 
-import { UsersService } from '../services/UsersService';
 import { RedirectsService } from '../services/RedirectsService';
 import { WebhooksService } from "../services/WebhooksService";
 import { InMemoryStoreService } from "../services/InMemoryStoreService";
 import { NotificationService } from '../services/NotificationService';
 
 import { DestinationType } from "../enums/DestinationType";
-import { SharedProviderService } from "../services/SharedProviderService";
 import { Redirect } from "../entity/Redirect";
 import { FirebaseMessage } from "../models/FirebaseMessage";
 
@@ -138,9 +136,7 @@ export class WebhooksController {
     }
 
     private sendEmptyTwilioResponse(res: Response): void {
-        const MessagingResponse = require('twilio').twiml.MessagingResponse;
-        const webhookResponse = new MessagingResponse(); // an empty resposne
-        res.end(webhookResponse.toString());
+        res.end('<?xml version="1.0" encoding="UTF-8"?><Response/>');
     }
 
     private async handleRedirect(redirect: Redirect, payload: TwilioPayload | SharedSmsPayload | SmtpPayload, order = false): Promise<void> {

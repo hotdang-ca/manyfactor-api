@@ -1,7 +1,6 @@
 import { EntityManager, Like } from 'typeorm';
 
 import { Redirect } from '../entity/Redirect';
-import { ChallengeType } from '../enums/ChallengeType';
 import { SourceType } from '../enums/SourceType';
 
 

@@ -49,11 +49,9 @@ export class NumbersController {
 
         try {
             const purchaseRecord = await this.numbersService.purchase(phoneNumber, sub);
-            console.log('purcahse record', purchaseRecord);
 
             return res.status(200).json(purchaseRecord);
         } catch (err) {
-            console.log('error', err);
             return res.status(400).json({ error: err.message });
         }
     }

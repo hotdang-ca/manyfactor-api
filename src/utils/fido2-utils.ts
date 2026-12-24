@@ -16,10 +16,8 @@ export const fidoResponseToCredentials = (fido2Response: any): [string, number, 
         throw new Error("clientDataJSON is missing");
 
     const clientJsonDecoded = base64url.decode(fido2Response.response.clientDataJSON);
-    const clientDataObj = JSON.parse(clientJsonDecoded);
-    const challenge = clientDataObj.challenge;
+    JSON.parse(clientJsonDecoded);
 
-    // console.log(`FIDO2 CHALLENGE RESPONSE: ${challenge}`);
 
     // TODO: validate clientDataObj for claims of authenticity and challenge
     // FOR NOW, WE ARE ACCEPTING ALL CHALLENGES
@@ -39,23 +37,18 @@ export const fidoResponseToCredentials = (fido2Response: any): [string, number, 
 }
 
 export const valiateFido2ChallengeResponse = (challengeResponse: any, hostname: string): string => {
-    // console.log('in validation. challengeResponse: ', challengeResponse);
 
     const cData = base64url.decode(challengeResponse.response.clientDataJSON);
 
     // TODO: decode/encode may not be required.
     const authData = Buffer.from(base64url.decode(challengeResponse.response.authenticatorData), 'base64');
-    const sig = Buffer.from(base64url.decode(challengeResponse.response.signature), 'base64');
+    Buffer.from(base64url.decode(challengeResponse.response.signature), 'base64');
     const clientDataJson = JSON.parse(cData);
 
-    // console.log('clientDataJson', clientDataJson);
-    // console.log('authData', authData);
-    // console.log('sig', sig);
 
     validateClientData(clientDataJson, "webauthn.get", hostname);
 
     const authenticatorData = parseAuthenticatorData(authData);
-    // console.log('authenticatorData', authenticatorData);
 
     // Step 11: Verify that the rpIdHash in authData is the SHA-256 hash of the
     // RP ID expected by the Relying Party.
