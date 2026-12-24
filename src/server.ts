@@ -10,6 +10,7 @@ async function start() {
     const db = await database(env.DATABASE_URL).initialize();
     try {
         const app = createApp(db.manager, {
+            payloadTtlMs: env.PAYLOAD_TTL_MS,
             jwtSecret: env.JWT_SECRET,
             hotpSecret: env.HOTP_SECRET,
             rpId: env.RP_ID,

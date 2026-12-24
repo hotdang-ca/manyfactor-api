@@ -26,6 +26,7 @@ const firebase = required.transform((value, ctx) => {
 
 const environment = z.object({
     DATABASE_URL: postgres,
+    PAYLOAD_TTL_MS: z.coerce.number().int().positive().max(2147483647).optional(),
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
     JWT_SECRET: required.min(32),
     HOTP_SECRET: required.min(20),

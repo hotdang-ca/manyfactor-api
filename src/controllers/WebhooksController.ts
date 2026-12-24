@@ -4,7 +4,7 @@ import { boundClass } from 'autobind-decorator'
 
 import { RedirectsService } from '../services/RedirectsService';
 import { WebhooksService } from "../services/WebhooksService";
-import { InMemoryStoreService } from "../services/InMemoryStoreService";
+import { InboxService } from "../services/InboxService";
 import { NotificationService } from '../services/NotificationService';
 
 import { DestinationType } from "../enums/DestinationType";
@@ -34,36 +34,36 @@ interface SmtpPayload {
 export class WebhooksController {
     private readonly webhooksService: WebhooksService;
     private readonly redirectsService: RedirectsService;
-    private readonly inMemoryStoreService: InMemoryStoreService;
+    private readonly inbox: InboxService;
     private readonly notificationService: NotificationService;
 
     constructor(
         webhooksService: WebhooksService,
         redirectsService: RedirectsService,
-        inMemoryStoreService: InMemoryStoreService,
+        inbox: InboxService,
         notificationService: NotificationService,
         private readonly config: AppConfig,
      ) {
         this.redirectsService = redirectsService;
         this.webhooksService = webhooksService;
-        this.inMemoryStoreService = inMemoryStoreService;
+        this.inbox = inbox;
         this.notificationService = notificationService;
     }
 
     public async list(req: Request, res: Response) {
         const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
-        return res.json(Object.fromEntries(redirects.map(({ id }) => [id, this.inMemoryStoreService.list(id)])));
+        return res.json(await this.inbox.list(redirects.map(r => r.id)));
     }
 
     public async getById(req: Request, res: Response) {
         const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
         if (!redirects.some(r => r.id === req.params.id)) return res.sendStatus(404);
-        return res.json(this.inMemoryStoreService.consume(req.params.id));
+        return res.set("Cache-Control", "no-store").json(await this.inbox.consume(req.params.id));
     }
 
     public async deleteById(req: Request, res: Response) {
         const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
-        const deleted = redirects.some(r => this.inMemoryStoreService.deleteMemory(r.id, req.params.id));
+        const deleted = await this.inbox.delete(redirects.map(r => r.id), req.params.id);
         return res.sendStatus(deleted ? 204 : 404);
     }
 
@@ -145,11 +145,17 @@ export class WebhooksController {
     }
 
     private async handleRedirect(redirect: Redirect, payload: TwilioPayload | SharedSmsPayload | SmtpPayload, order = false): Promise<void> {
-        const { id, destination, destinationType } = redirect;
-
         const from = 'From' in payload ? payload.From : payload.from;
         const body = 'Body' in payload ? payload.Body : payload.body;
 
+        if (typeof from !== 'string' || typeof body !== 'string') throw new Error('Malformed message');
+        const forward = redirect.destinationType === DestinationType.KEEP
+            ? undefined : () => this.forward(redirect, from, body, order);
+        await this.inbox.receive(redirect, from, body, forward);
+    }
+
+    private async forward(redirect: Redirect, from: string, body: string, order: boolean) {
+        const { destination, destinationType } = redirect;
         if (destinationType === DestinationType.EMAIL) {
             await this.webhooksService.sendEmail(from, destination, body);
         } else if (destinationType === DestinationType.SMS) {
@@ -157,10 +163,8 @@ export class WebhooksController {
         } else if (destinationType === DestinationType.DEVICE) {
             const text = order ? 'You just received an order!' : body;
             await this.notificationService.sendMessage(destination, redirect.user.id, new FirebaseMessage(text, 'Manyfactor.io redirect'));
-        } else if (destinationType === DestinationType.KEEP) {
-            this.inMemoryStoreService.storeMemory(id, { from, body });
         } else {
-            throw new Error(`Unhandled type: ${destinationType}`);                
+            throw new Error(`Unhandled type: ${destinationType}`);
         }
     }
 }

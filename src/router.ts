@@ -1,3 +1,4 @@
+import { InboxService } from './services/InboxService';
 import 'reflect-metadata';
 const cors = require('cors');
 import { Fido2 } from './utils/fido2-utils';
@@ -54,7 +55,7 @@ export function createApp(db: EntityManager, config: AppConfig, providers: Provi
     const challengeService = new ChallengeService(db, now);
     const redirectsService = new RedirectsService(db);
     const webhooksService = new WebhooksService(providers);
-    const inMemoryStoreService = new InMemoryStoreService();
+    const inbox = new InboxService(db, new InMemoryStoreService(now), now, config.payloadTtlMs);
     const numbersService = new NumbersService(db, providers);
     const sharedProviderService = new SharedProviderService(db);
     const sharedNumbersService = new SharedNumberService(db);
@@ -127,7 +128,7 @@ export function createApp(db: EntityManager, config: AppConfig, providers: Provi
     const webhooksController = new WebhooksController(
         webhooksService,
         redirectsService,
-        inMemoryStoreService,
+        inbox,
         notificationService,
         config,
     );

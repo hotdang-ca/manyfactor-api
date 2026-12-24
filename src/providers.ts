@@ -11,6 +11,7 @@ export interface Providers {
 }
 
 export interface AppConfig {
+    payloadTtlMs?: number;
     jwtSecret: string;
     hotpSecret: string;
     rpId: string;

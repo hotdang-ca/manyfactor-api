@@ -1,37 +1,39 @@
-import { randomUUID } from 'node:crypto';
-
-interface InboxMessage {
-    id: string;
-    from: string;
-    body: string;
+export interface EphemeralPayloadStore {
+    put(id: string, payload: string, ttlMs: number): void;
+    get(id: string): string | undefined;
+    consume(id: string): string | undefined;
+    delete(id: string): void;
 }
 
-export class InMemoryStoreService {
-    private readonly messages = new Map<string, InboxMessage[]>();
+export class InMemoryStoreService implements EphemeralPayloadStore {
+    private readonly entries = new Map<string, { bytes: Buffer; expires: number; timer: NodeJS.Timeout }>();
 
-    public list(redirectId: string) {
-        return (this.messages.get(redirectId) ?? []).map(({ id, from }) => ({ id, from }));
+    constructor(private readonly now: () => number) {}
+
+    put(id: string, payload: string, ttlMs: number) {
+        this.delete(id);
+        const timer = setTimeout(() => this.delete(id), ttlMs).unref();
+        this.entries.set(id, { bytes: Buffer.from(payload), expires: this.now() + ttlMs, timer });
     }
 
-    public consume(redirectId: string) {
-        const messages = this.messages.get(redirectId) ?? [];
-        this.messages.delete(redirectId);
-        return messages;
+    get(id: string) {
+        const entry = this.entries.get(id);
+        if (!entry) return;
+        if (entry.expires > this.now()) return entry.bytes.toString();
+        this.delete(id);
     }
 
-    public storeMemory(redirectId: string, contents: Omit<InboxMessage, 'id'>) {
-        const messages = this.messages.get(redirectId) ?? [];
-        messages.push({ ...contents, id: randomUUID() });
-        this.messages.set(redirectId, messages);
+    consume(id: string) {
+        const body = this.get(id);
+        this.delete(id);
+        return body;
     }
 
-    public deleteMemory(redirectId: string, messageId: string) {
-        const messages = this.messages.get(redirectId);
-        if (!messages) return false;
-        const index = messages.findIndex(message => message.id === messageId);
-        if (index < 0) return false;
-        messages.splice(index, 1);
-        if (!messages.length) this.messages.delete(redirectId);
-        return true;
+    delete(id: string) {
+        const entry = this.entries.get(id);
+        if (!entry) return;
+        clearTimeout(entry.timer);
+        entry.bytes.fill(0);
+        this.entries.delete(id);
     }
 }

@@ -40,6 +40,10 @@ POST /challenges/new with type and sub (the User ID). The API uses the enrolled 
 
 GET /webhooks lists inbox metadata grouped by owned Redirect ID. GET /webhooks/:id consumes pending messages for a Redirect ID and DELETE /webhooks/:id takes a message ID. Delete a dedicated SMS Redirect before releasing its number.
 
+## 2FA Request storage
+
+Run one API instance per database. PostgreSQL stores sender, source type, Redirect ID, timestamps and status under a random request ID. Successful forwards and consumed messages are marked delivered. Inbox bodies stay in process RAM for up to ten minutes. Set PAYLOAD_TTL_MS to a positive integer up to 2147483647 to override this limit. Deletion discards the body and marks the request expired. Inbox reads also mark missing or timed-out bodies expired, including after a restart. Deleting a Redirect removes its metadata rows.
+
 ## Local checks
 
 After `npm ci`, run these commands from the API repository. Docker Compose v2 starts a disposable PostgreSQL 16 database. The test server binds to a random loopback port and stores its generated connection URL in the ignored file `.env.test.generated`.

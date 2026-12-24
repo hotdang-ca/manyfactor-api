@@ -10,7 +10,7 @@ const providers = {
 };
 const config = { jwtSecret: randomUUID(), hotpSecret: randomUUID(), rpId: 'localhost', orderRecipients: [], orderSenders: [] };
 
-async function start(t, fakes = {}) {
+async function start(t, fakes = {}, settings = {}) {
     const { database } = require('../dist/database');
     const url = require('../scripts/test-db.cjs').testDatabaseUrl();
     const schema = 'test_' + randomUUID().replaceAll('-', '');
@@ -29,14 +29,18 @@ async function start(t, fakes = {}) {
     let time = Date.UTC(2026, 0, 1);
     const codes = new Map();
     const email = async (to, subject, text) => codes.set(to, text.split(' ')[0]);
-    const app = createApp(db.manager, config, { ...providers, email, ...fakes }, () => time);
-    const server = app.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    t.after(() => new Promise(resolve => {
-        server.close(resolve);
-        server.closeAllConnections();
-    }));
-    const base = 'http://127.0.0.1:' + server.address().port + '/api/v1';
+    let app, base;
+    async function restart() {
+        app = createApp(db.manager, { ...config, ...settings }, { ...providers, email, ...fakes }, () => time);
+        const server = app.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        t.after(() => new Promise(resolve => {
+            server.close(resolve);
+            server.closeAllConnections();
+        }));
+        base = 'http://127.0.0.1:' + server.address().port + '/api/v1';
+    }
+    await restart();
     async function http(path, body, headers = {}, method = body ? 'POST' : 'GET') {
         return fetch(base + path, {
             method,
@@ -59,7 +63,7 @@ async function start(t, fakes = {}) {
                 method.toUpperCase() + ' ' + route.path.replace(/^\/api\/v1/, '').replace(/\/$/, ''));
         });
     }
-    return { codes, request, http, registeredRoutes, now: () => time, advance(ms) { time += ms; } };
+    return { db, restart, codes, request, http, registeredRoutes, now: () => time, advance(ms) { time += ms; } };
 }
 
 const signup = (email = 'member@example.org') => ({ email, firstName: 'Test', lastName: 'User' });
