@@ -35,11 +35,12 @@ export class NumbersController {
             numberOptions.inRegion = region.toUpperCase();
         }
         
-        console.log('number options', numberOptions);
-
-        const firstAvailableNumber = await this.numbersService.findAvailableNumbers(numberOptions);
-        const { phoneNumber } = firstAvailableNumber;
-        return res.status(200).json({ phoneNumber });
+        try {
+            const { phoneNumber } = await this.numbersService.findAvailableNumbers(numberOptions);
+            return res.status(200).json({ phoneNumber });
+        } catch {
+            return res.status(502).json({ error: 'Number provider unavailable' });
+        }
     }
 
     public async purchase(req: Request, res: Response) {

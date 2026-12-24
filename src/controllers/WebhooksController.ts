@@ -66,7 +66,7 @@ export class WebhooksController {
 
     public async incomingEmail(req: Request, res: Response) {
         const smtpPayload: SmtpPayload = req.body;
-        const { to, from, body } = smtpPayload;
+        const { to, from } = smtpPayload;
 
         try {
             const regex = /([a-zA-Z0-9+._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/;
@@ -77,53 +77,12 @@ export class WebhooksController {
             }
 
             const redirect = await this.redirectsService.getByIncomingEmail(sanitizedToAddress);
-            const { id, destination, destinationType } = redirect;
-            
-            this.inMemoryStoreService.storeMemory(id, { from, body });
-
-            switch (destinationType) {
-                case DestinationType.EMAIL:
-                    this.webhooksService.sendEmail(from, destination, body, (response: any) => {
-                        console.log('response', response);
-                    });
-                    break;
-                case DestinationType.SMS: 
-                    this.webhooksService.sendSms(destination, body, (response: any) => {
-                        console.log('response', response);
-                    });
-                    break;
-                case DestinationType.KEEP:
-                    // We are just going to store it in memory (see this.inMemoryStoreService)
-                    break;
-                case DestinationType.DEVICE:
-                    // TODO: should we actually pass this to handleredirect?
-                    if (this.config.orderRecipients.some(address => to.includes(address))
-                        || this.config.orderSenders.some(address => from.includes(address))) {
-                        this.notificationService.sendMessage(
-                            destination,
-                            new FirebaseMessage('You just received an order!', 'Manyfactor.io redirect'), (response: any) => {
-                                console.log('Sent a Stone\'s Throw Notification', response);
-                                return;
-                            }, // TODO: put reference to the perferred notification sound here.
-                        );
-                    } else {
-                        this.notificationService.sendMessage(
-                            destination,
-                            new FirebaseMessage(body, 'Manyfactor.io redirect'), (response: any) => {
-                                console.log('response', response);
-                                return;
-                            }, // TODO: put reference to the perferred notification sound here.
-                        );
-                    }
-                    break
-                default:
-                    return res.status(500).json({ error: `Unhandled type: ${destinationType}` })
-            }
-
+            const order = this.config.orderRecipients.some(address => to.includes(address))
+                || this.config.orderSenders.some(address => from.includes(address));
+            await this.handleRedirect(redirect, smtpPayload, order);
             return res.status(200).json({status: 'ok'});
         } catch (e) {
-            console.log('ERROR: ', e);
-            return res.status(500).send(e.message);
+            return res.status(500).send('Email redirect failed');
         }
     }
 
@@ -146,8 +105,7 @@ export class WebhooksController {
             await this.handleRedirect(redirect, sharedSmsPayload);
             return res.status(200).json({ status: 'success' });
         } catch (e) {
-            console.log(e);
-            return res.status(500).json({ error: `Error: ${e.message}`});
+            return res.status(500).json({ error: 'SMS redirect failed' });
         }
     }
 
@@ -169,7 +127,6 @@ export class WebhooksController {
             await this.handleRedirect(redirect, twilioPayload);
             this.sendEmptyTwilioResponse(res);
         } catch (e) {
-            console.log('ERROR: ', e);
             return this.sendEmptyTwilioResponse(res);
         }
     }
@@ -186,28 +143,21 @@ export class WebhooksController {
         res.end(webhookResponse.toString());
     }
 
-    private async handleRedirect(redirect: Redirect, payload: TwilioPayload | SharedSmsPayload): Promise<void> {
+    private async handleRedirect(redirect: Redirect, payload: TwilioPayload | SharedSmsPayload | SmtpPayload, order = false): Promise<void> {
         const { id, destination, destinationType } = redirect;
 
-        const from = (payload as TwilioPayload).From || (payload as SharedSmsPayload).from;
-        const body = (payload as TwilioPayload).Body || (payload as SharedSmsPayload).body;
+        const from = 'From' in payload ? payload.From : payload.from;
+        const body = 'Body' in payload ? payload.Body : payload.body;
 
         this.inMemoryStoreService.storeMemory(id, { from, body });
         
         if (destinationType === DestinationType.EMAIL) {
-            this.webhooksService.sendEmail(from, destination, body, (response: any) => {
-                return;
-            });
+            await this.webhooksService.sendEmail(from, destination, body);
         } else if (destinationType === DestinationType.SMS) {
-            this.webhooksService.sendSms(destination, body, (response: any) => {
-                return;
-            });
+            await this.webhooksService.sendSms(destination, body);
         } else if (destinationType === DestinationType.DEVICE) {
-            // send out as device notification
-            this.notificationService.sendMessage(destination, new FirebaseMessage(body, 'Manyfactor.io redirect'), (response: any) => {
-                console.log('response', response);
-                return;
-            });
+            const text = order ? 'You just received an order!' : body;
+            await this.notificationService.sendMessage(destination, new FirebaseMessage(text, 'Manyfactor.io redirect'));
         } else if (destinationType === DestinationType.KEEP) {
             // do nothing, we'll just keep it on the server
         } else {

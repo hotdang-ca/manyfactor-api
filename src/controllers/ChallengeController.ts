@@ -48,7 +48,7 @@ export class ChallengeController {
                 hotpCounter: count,
             });
 
-            // send out challenge based on type
+            const body = `${challenge.challenge} is your Manyfactor.io One Time Password`;
             switch (challenge.type) {
                 case ChallengeType.YUBIKEYOTP:
                     // clear unnecessary challenge data
@@ -59,33 +59,19 @@ export class ChallengeController {
                     });
                     return res.status(200).send({ status: 'ok' }); // TODO: of course, don't send the whole challenge...
                 case ChallengeType.EMAIL:
-                    await this.providers.email(challenge.destination, 'Your Manyfactor.io One Time Password',
-                        `${challenge.challenge} is your Manyfactor.io One Time Password`);
-                    return res.status(200).send({ status: 'ok', challenge });
+                    await this.providers.email(challenge.destination, 'Your Manyfactor.io One Time Password', body);
+                    break;
                 case ChallengeType.SMS:
-                    await this.providers.sms('+1' + challenge.destination,
-                        `${challenge.challenge} is your Manyfactor.io One Time Password`);
-                    return res.status(200).send({ status: 'ok', challenge });
+                    await this.providers.sms('+1' + challenge.destination, body);
+                    break;
                 case ChallengeType.DEVICE:
-                    // lets just get a HOTP challenge for now. In the future, we can just use device acknowledgement
-                    const otp = challenge.challenge;
-                    const body = `${otp} is your Manyfactor.io One Time Password`;
-
-                    await this.notificationService.sendMessage(
-                        challenge.destination, 
-                        new FirebaseMessage(body, 'Manyfactor.io Authenication'),
-                        (response: any) => {
-                            console.log('response', response);
-                            return res.status(200).send({ status: 'ok', challenge });
-                    }).catch((error: any) => {
-                        console.error('Error sending notification: ', error);
-                        throw new Error(error.message);
-                    });
+                    await this.notificationService.sendMessage(challenge.destination,
+                        new FirebaseMessage(body, 'Manyfactor.io Authentication'));
                     break;
                 default:
                     throw new Error(`No configuration for challenge ${challenge.type}`);
             }
-            
+            return res.status(200).send({ status: 'ok', challenge });
         } catch (e) {
             return res.status(400).json({ error: e.message });
         }
@@ -273,8 +259,9 @@ export class ChallengeController {
     }
 
     private async validateYubiOtp(otp: string, destination: string): Promise<boolean> {
-        const identity = await this.providers.verifyOtp(otp);
+        const identity = await this.providers.verifyOtp(otp).catch(() => '');
+        if (!identity) return false;
         const credential = await this.credentialsService.getByEmail(destination);
-        return !!identity && identity === credential.yubikeyIdentifier;
+        return identity === credential.yubikeyIdentifier;
     }
 }

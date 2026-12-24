@@ -20,7 +20,6 @@ export class RedirectsController {
             };
         }
 
-        console.log('new redirect', payload);
         const redirect = await this.redirectsService.create(payload);
         return res.send({ redirect });
     }

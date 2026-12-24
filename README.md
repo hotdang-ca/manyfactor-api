@@ -34,7 +34,7 @@ The old ormconfig.json is ignored. Replace any previously committed credentials 
 
 ## HTTP tests
 
-Use a dedicated PostgreSQL database whose name ends in _test. The role must be able to create schemas. Each test runs the migrations in its own randomly named schema and drops that schema on completion. Tests use fake providers, an injectable clock and an ephemeral loopback HTTP port. No live provider settings are needed.
+Use a dedicated PostgreSQL database whose name ends in _test. The role must be able to create schemas. Omit the options query parameter so the test harness controls the schema search path. Each test runs the migrations in its own randomly named schema and drops that schema on completion. Tests use fake providers, an injectable clock and an ephemeral loopback HTTP port. No live provider settings are needed.
 
 ```sh
 createdb manyfactor_test

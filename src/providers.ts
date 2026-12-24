@@ -1,7 +1,7 @@
 import type { Message } from 'firebase-admin/messaging';
 
 export interface Providers {
-    sms(to: string, body: string): Promise<unknown>;
+    sms(to: string, body: string): Promise<void>;
     email(to: string, subject: string, text: string): Promise<unknown>;
     push(message: Message): Promise<string>;
     verifyOtp(otp: string): Promise<string>;

@@ -15,7 +15,9 @@ export function liveProviders(env: Environment): Providers {
     }) });
     const yubico = new Yub(env.YUBICO_CLIENT_ID, env.YUBICO_SECRET);
     return {
-        sms: (to, body) => phone.messages.create({ from: env.TWILIO_FROM, to, body }),
+        async sms(to, body) {
+            await phone.messages.create({ from: env.TWILIO_FROM, to, body });
+        },
         available: options => phone.availablePhoneNumbers('CA').local.list({
             ...options, smsEnabled: true, excludeAllAddressRequired: true,
         }),
