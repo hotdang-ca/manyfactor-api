@@ -31,6 +31,7 @@ test('held email has durable metadata and a single-use body', async t => {
         receivedAt: new Date(api.now()), expiresAt: new Date(api.now() + 600000), status: 'held',
     }]);
     const reads = await Promise.all([api.read(redirectId), api.read(redirectId)]);
+    assert.equal(api.payload(message.id), undefined);
     assert.deepEqual(reads.flat(), [{ ...message, body }]);
     assert.equal((await api.records())[0].status, 'delivered');
 });
@@ -64,6 +65,7 @@ test('deletion and default ten-minute expiry both remove held messages', async t
     const [message] = (await api.read())[id];
     const remove = () => api.http('/webhooks/' + message.id, undefined, api.headers, 'DELETE');
     assert.equal((await remove()).status, 204);
+    assert.equal(api.payload(message.id), undefined);
     assert.equal((await remove()).status, 404);
     assert.deepEqual(await api.read(id), []);
     await api.send('expire');
@@ -115,4 +117,57 @@ test('all three webhook sources keep bodies out of PostgreSQL and application ou
     assert.deepEqual(await api.read(forwarded), []);
     assert.ok(!output.includes(marker));
     assert.equal(rows.find(r => r.redirectId === forwarded)?.status, 'delivered');
+});
+
+test('malformed webhook JSON does not expose body fragments in errors or logs', async t => {
+    const api = await start(t);
+    let errors = '';
+    t.mock.method(process.stderr, 'write', chunk => { errors += chunk.toString(); return true; });
+    const response = await api.http('/webhooks/incoming-email', '{"body":private}');
+    assert.equal(response.status, 400);
+    assert.ok(!(await response.text()).includes('private'));
+    assert.ok(!errors.includes('private'));
+});
+
+test('a failed forward leaves an expired receipt without an inbox body', async t => {
+    const api = await inbox(t);
+    const id = await api.redirect({ destinationType: 'sms', destination: '2025550123' });
+    const response = await api.http('/webhooks/incoming-email', {
+        to: 'in@example.org', from: 'sender@example.org', body: randomUUID(),
+    });
+    assert.equal(response.status, 500);
+    assert.equal((await api.records())[0]?.status, 'expired');
+    assert.deepEqual(await api.read(id), []);
+});
+
+test('a rolled-back consume leaves the body available for retry', async t => {
+    const api = await inbox(t);
+    const id = await api.redirect();
+    await api.send('retry');
+    await api.db.query("ALTER TABLE two_factor_request ADD CONSTRAINT reject_delivery CHECK (status <> 'delivered')");
+    assert.equal((await api.http('/webhooks/' + id, undefined, api.headers)).status, 500);
+    await api.db.query('ALTER TABLE two_factor_request DROP CONSTRAINT reject_delivery');
+    assert.deepEqual((await api.read(id)).map(message => message.body), ['retry']);
+});
+
+test('the eviction timer removes an idle body without an inbox read', async t => {
+    const api = await inbox(t);
+    await api.redirect();
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    await api.send('idle');
+    const [{ id }] = await api.records();
+    assert.equal(api.payload(id), 'idle');
+    // Leave the application clock fixed to isolate scheduled eviction from lazy expiry.
+    t.mock.timers.tick(600000);
+    assert.equal(api.payload(id), undefined);
+});
+
+test('removing a Redirect wipes bodies belonging to its deleted records', async t => {
+    const api = await inbox(t);
+    const id = await api.redirect();
+    await api.send('discard');
+    const [message] = (await api.read())[id];
+    assert.equal((await api.http('/redirects/' + id, undefined, api.headers, 'DELETE')).status, 204);
+    assert.equal(api.payload(message.id), undefined);
+    assert.deepEqual(await api.records(), []);
 });

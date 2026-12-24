@@ -4,7 +4,7 @@ import { boundClass } from 'autobind-decorator'
 
 import { RedirectsService } from '../services/RedirectsService';
 import { WebhooksService } from "../services/WebhooksService";
-import { InboxService } from "../services/InboxService";
+import { InboxService, IncomingMessage } from "../services/InboxService";
 import { NotificationService } from '../services/NotificationService';
 
 import { DestinationType } from "../enums/DestinationType";
@@ -149,15 +149,16 @@ export class WebhooksController {
         const body = 'Body' in payload ? payload.Body : payload.body;
 
         if (typeof from !== 'string' || typeof body !== 'string') throw new Error('Malformed message');
+        const message = { redirect, sender: from, body };
         const forward = redirect.destinationType === DestinationType.KEEP
-            ? undefined : () => this.forward(redirect, from, body, order);
-        await this.inbox.receive(redirect, from, body, forward);
+            ? undefined : () => this.forward(message, order);
+        await this.inbox.receive(message, forward);
     }
 
-    private async forward(redirect: Redirect, from: string, body: string, order: boolean) {
+    private async forward({ redirect, sender, body }: IncomingMessage, order: boolean) {
         const { destination, destinationType } = redirect;
         if (destinationType === DestinationType.EMAIL) {
-            await this.webhooksService.sendEmail(from, destination, body);
+            await this.webhooksService.sendEmail(sender, destination, body);
         } else if (destinationType === DestinationType.SMS) {
             await this.webhooksService.sendSms(destination, body);
         } else if (destinationType === DestinationType.DEVICE) {

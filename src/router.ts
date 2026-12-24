@@ -15,7 +15,7 @@ import { CredentialsService } from './services/CredentialsService';
 import { ChallengeService } from './services/ChallengeService';
 import { RedirectsService } from './services/RedirectsService';
 import { WebhooksService } from './services/WebhooksService';
-import { InMemoryStoreService } from './services/InMemoryStoreService';
+import { EphemeralPayloadStore, InMemoryStoreService } from './services/InMemoryStoreService';
 import { UsersService } from './services/UsersService';
 import { NumbersService } from './services/NumbersService';
 import { SharedProviderService } from './services/SharedProviderService';
@@ -49,13 +49,14 @@ function route(handler: (req: Request, res: Response) => Promise<unknown>): Requ
     };
 }
 
-export function createApp(db: EntityManager, config: AppConfig, providers: Providers, now = Date.now) {
+export function createApp(db: EntityManager, config: AppConfig, providers: Providers, now = Date.now,
+    payloads: EphemeralPayloadStore = new InMemoryStoreService(now)) {
     const usersService = new UsersService(db);
     const credentialsService = new CredentialsService(db);
     const challengeService = new ChallengeService(db, now);
-    const redirectsService = new RedirectsService(db);
+    const redirectsService = new RedirectsService(db, payloads);
     const webhooksService = new WebhooksService(providers);
-    const inbox = new InboxService(db, new InMemoryStoreService(now), now, config.payloadTtlMs);
+    const inbox = new InboxService(db, payloads, now, config.payloadTtlMs);
     const numbersService = new NumbersService(db, providers);
     const sharedProviderService = new SharedProviderService(db);
     const sharedNumbersService = new SharedNumberService(db);
@@ -189,6 +190,9 @@ export function createApp(db: EntityManager, config: AppConfig, providers: Provi
     app.delete(`${API_BASE}/${DEVICE_ENDPOINT}/:id`, route(deviceController.delete));
 
     const handleError: express.ErrorRequestHandler = (error, _req, res, next) => {
+        if (!res.headersSent && error.type === 'entity.parse.failed') {
+            return res.status(400).json({ error: 'Malformed request' });
+        }
         if (res.headersSent || error.status < 500) return next(error);
         res.status(500).json({ error: 'Internal server error' });
     };

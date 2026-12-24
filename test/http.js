@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
+const { InMemoryStoreService } = require('../dist/services/InMemoryStoreService');
 const { createApp } = require('../dist/router');
 
 const unexpected = async () => { throw new Error('Unexpected provider call'); };
@@ -29,23 +30,28 @@ async function start(t, fakes = {}, settings = {}) {
     let time = Date.UTC(2026, 0, 1);
     const codes = new Map();
     const email = async (to, subject, text) => codes.set(to, text.split(' ')[0]);
-    let app, base;
-    async function restart() {
-        app = createApp(db.manager, { ...config, ...settings }, { ...providers, email, ...fakes }, () => time);
-        const server = app.listen(0, '127.0.0.1');
-        await once(server, 'listening');
-        t.after(() => new Promise(resolve => {
+    let app, base, server, payloads;
+    function close() {
+        return new Promise(resolve => {
             server.close(resolve);
             server.closeAllConnections();
-        }));
+        });
+    }
+    async function restart() {
+        if (server) await close();
+        payloads = new InMemoryStoreService(() => time);
+        app = createApp(db.manager, { ...config, ...settings }, { ...providers, email, ...fakes }, () => time, payloads);
+        server = app.listen(0, '127.0.0.1');
+        await once(server, 'listening');
         base = 'http://127.0.0.1:' + server.address().port + '/api/v1';
     }
     await restart();
+    t.after(close);
     async function http(path, body, headers = {}, method = body ? 'POST' : 'GET') {
         return fetch(base + path, {
             method,
             headers: { 'Content-Type': 'application/json', ...headers },
-            body: JSON.stringify(body),
+            body: typeof body === 'string' ? body : JSON.stringify(body),
             signal: AbortSignal.timeout(5000),
         });
     }
@@ -63,7 +69,7 @@ async function start(t, fakes = {}, settings = {}) {
                 method.toUpperCase() + ' ' + route.path.replace(/^\/api\/v1/, '').replace(/\/$/, ''));
         });
     }
-    return { db, restart, codes, request, http, registeredRoutes, now: () => time, advance(ms) { time += ms; } };
+    return { db, restart, payload: id => payloads.get(id), codes, request, http, registeredRoutes, now: () => time, advance(ms) { time += ms; } };
 }
 
 const signup = (email = 'member@example.org') => ({ email, firstName: 'Test', lastName: 'User' });

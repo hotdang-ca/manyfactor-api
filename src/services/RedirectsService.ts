@@ -1,3 +1,5 @@
+import { EphemeralPayloadStore } from './InMemoryStoreService';
+import { TwoFactorRequest } from '../entity/TwoFactorRequest';
 import { localNumber, lockSource, numberVariants } from '../utils/redirect-source';
 import { Device } from '../entity/Device';
 import { PhoneNumber } from '../entity/PhoneNumber';
@@ -9,7 +11,7 @@ import { SourceType } from '../enums/SourceType';
 
 
 export class RedirectsService {
-    constructor(private readonly db: EntityManager) {}
+    constructor(private readonly db: EntityManager, private readonly payloads: EphemeralPayloadStore) {}
 
     public async save(userId: string, fields: Partial<Redirect>, id?: string) {
         return this.db.transaction(async db => {
@@ -43,7 +45,21 @@ export class RedirectsService {
     }
 
     public async removeById(id: string, userId: string) {
-        return (await this.db.delete(Redirect, { id, user: { id: userId } })).affected;
+        const pending = await this.db.transaction(async db => {
+            // Block new request foreign keys until the cascading delete commits.
+            const redirect = await db.findOne(Redirect, {
+                where: { id, user: { id: userId } }, lock: { mode: 'pessimistic_write', tables: ['redirect'] },
+            });
+            if (!redirect) return null;
+            const held = await db.find(TwoFactorRequest, {
+                select: { id: true }, where: { redirectId: id, status: 'held' },
+            });
+            await db.delete(Redirect, id);
+            return held;
+        });
+        if (!pending) return false;
+        for (const request of pending) this.payloads.delete(request.id);
+        return true;
     }
 
     public getByIncomingSms(source: string) {
