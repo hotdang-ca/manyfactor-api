@@ -5,6 +5,8 @@ import { boundClass } from 'autobind-decorator'
 
 import { UsersService } from "../services/UsersService";
 
+const nameField = z.string().trim().min(1);
+
 @boundClass
 export class UsersController {
     constructor(private readonly usersService: UsersService) {}
@@ -22,8 +24,8 @@ export class UsersController {
 
     public async updateById(req: Request, res: Response) {
         const input = z.object({
-            firstName: z.string().trim().min(1),
-            lastName: z.string().trim().min(1),
+            firstName: nameField,
+            lastName: nameField,
             preferredLoginMethod: z.enum(ChallengeType),
             additionalLoginMethod: z.enum(ChallengeType).nullable(),
         }).partial().safeParse(req.body);
@@ -35,8 +37,8 @@ export class UsersController {
     public async signUp(req: Request, res: Response) {
         const input = z.object({
             email: z.email(),
-            firstName: z.string().trim().min(1),
-            lastName: z.string().trim().min(1),
+            firstName: nameField,
+            lastName: nameField,
         }).safeParse(req.body);
         if (!input.success) return res.sendStatus(400);
         const { email, firstName, lastName } = input.data;
@@ -44,6 +46,7 @@ export class UsersController {
             const user = await this.usersService.signUp(email, firstName, lastName);
             return res.json({ user });
         } catch (error) {
+            if (error.code === '22021') return res.sendStatus(400);
             if (error.code === '23505') return res.sendStatus(409);
             throw error;
         }

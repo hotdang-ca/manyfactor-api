@@ -2,7 +2,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class LoginChallengeExpiry1798150000000 implements MigrationInterface {
     public async up(db: QueryRunner) {
-        // Outstanding challenges predate authenticated subject binding.
+        // Outstanding Login Challenges predate authenticated subject binding.
         await db.query('DELETE FROM "challenge"');
         await db.query('ALTER TABLE "challenge" ADD "expiresAt" timestamptz NOT NULL');
     }

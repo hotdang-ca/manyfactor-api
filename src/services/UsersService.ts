@@ -9,8 +9,8 @@ export class UsersService {
 
     public signUp(email: string, firstName: string, lastName: string) {
         return this.db.transaction(async db => {
-            const credential = await db.save(Credential, { email });
-            return db.save(User, { firstName, lastName, credential });
+            const factor = await db.save(Credential, { email });
+            return db.save(User, { firstName, lastName, credential: factor });
         });
     }
 

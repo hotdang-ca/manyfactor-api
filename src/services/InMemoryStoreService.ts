@@ -1,36 +1,37 @@
 import { randomUUID } from 'node:crypto';
 
+interface InboxMessage {
+    id: string;
+    from: string;
+    body: string;
+}
+
 export class InMemoryStoreService {
-    private _memoryStore: Map<string,any[]>;
+    private readonly messages = new Map<string, InboxMessage[]>();
 
-    constructor() {
-        this._memoryStore = new Map<string,any[]>();
+    public list(redirectId: string) {
+        return (this.messages.get(redirectId) ?? []).map(({ id, from }) => ({ id, from }));
     }
 
-    public getMemory(key: string): any {
-        return this._memoryStore.get(key) || [];
+    public consume(redirectId: string) {
+        const messages = this.messages.get(redirectId) ?? [];
+        this.messages.delete(redirectId);
+        return messages;
     }
 
-    public storeMemory(key: string, contents: any): void {
-        if (!this._memoryStore.get(key)) {
-            this._memoryStore.set(key, []);
-        }
-
-        const memoryContents: any[] = this._memoryStore.get(key);
-        memoryContents.push(
-            {
-                ...contents,
-                id: randomUUID(),
-            });
-
-        this._memoryStore.set(key, memoryContents);
+    public storeMemory(redirectId: string, contents: Omit<InboxMessage, 'id'>) {
+        const messages = this.messages.get(redirectId) ?? [];
+        messages.push({ ...contents, id: randomUUID() });
+        this.messages.set(redirectId, messages);
     }
 
-    public deleteMemory(redirectId: string, messageId: string): boolean {
-        const messages = this.getMemory(redirectId);
-        const index = messages.findIndex((message: { id: string }) => message.id === messageId);
+    public deleteMemory(redirectId: string, messageId: string) {
+        const messages = this.messages.get(redirectId);
+        if (!messages) return false;
+        const index = messages.findIndex(message => message.id === messageId);
         if (index < 0) return false;
         messages.splice(index, 1);
+        if (!messages.length) this.messages.delete(redirectId);
         return true;
     }
 }

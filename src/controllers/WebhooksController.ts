@@ -52,13 +52,13 @@ export class WebhooksController {
 
     public async list(req: Request, res: Response) {
         const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
-        return res.json(Object.fromEntries(redirects.map(({ id }) => [id, this.inMemoryStoreService.getMemory(id)])));
+        return res.json(Object.fromEntries(redirects.map(({ id }) => [id, this.inMemoryStoreService.list(id)])));
     }
 
     public async getById(req: Request, res: Response) {
         const redirects = await this.redirectsService.getByUserId(res.locals.jwt.sub);
         if (!redirects.some(r => r.id === req.params.id)) return res.sendStatus(404);
-        return res.json(this.inMemoryStoreService.getMemory(req.params.id));
+        return res.json(this.inMemoryStoreService.consume(req.params.id));
     }
 
     public async deleteById(req: Request, res: Response) {
@@ -150,17 +150,15 @@ export class WebhooksController {
         const from = 'From' in payload ? payload.From : payload.from;
         const body = 'Body' in payload ? payload.Body : payload.body;
 
-        this.inMemoryStoreService.storeMemory(id, { from, body });
-        
         if (destinationType === DestinationType.EMAIL) {
             await this.webhooksService.sendEmail(from, destination, body);
         } else if (destinationType === DestinationType.SMS) {
             await this.webhooksService.sendSms(destination, body);
         } else if (destinationType === DestinationType.DEVICE) {
             const text = order ? 'You just received an order!' : body;
-            await this.notificationService.sendMessage(redirect.user.id, destination, new FirebaseMessage(text, 'Manyfactor.io redirect'));
+            await this.notificationService.sendMessage(destination, redirect.user.id, new FirebaseMessage(text, 'Manyfactor.io redirect'));
         } else if (destinationType === DestinationType.KEEP) {
-            // do nothing, we'll just keep it on the server
+            this.inMemoryStoreService.storeMemory(id, { from, body });
         } else {
             throw new Error(`Unhandled type: ${destinationType}`);                
         }

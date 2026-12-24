@@ -64,6 +64,8 @@ const signup = (email = 'member@example.org') => ({ email, firstName: 'Test', la
 test('atomic signup creates one User with an email Auth Factor and public sign-in metadata', async t => {
     const { http, request } = await start(t);
     const data = signup();
+    // PostgreSQL cannot persist a NUL in the User name. The email must remain available.
+    assert.equal((await http('/auth/signup', { ...data, firstName: 'invalid\0name' })).status, 400);
     const { user } = await request('/auth/signup', data);
     assert.ok(user.id && user.credential.id);
     assert.equal(user.credential.email, data.email);
@@ -73,7 +75,7 @@ test('atomic signup creates one User with an email Auth Factor and public sign-i
     });
 });
 
-async function account(api, email = signup().email) {
+async function signedInUser(api, email = signup().email) {
     const { user } = await api.request('/auth/signup', signup(email));
     const challenge = { type: 'email', destination: email, sub: user.id };
     assert.deepEqual(await api.request('/challenges/new', challenge), { status: 'ok' });
@@ -93,7 +95,7 @@ async function denied(response) {
 test('email Login Challenges bind the User, expire after five minutes and issue one session', async t => {
     const api = await start(t);
     const { http, request, advance } = api;
-    const { user, headers, challenge, proof } = await account(api);
+    const { user, headers, challenge, proof } = await signedInUser(api);
     const validate = body => http('/challenges/validate', body);
     await denied(await validate(proof));
     await denied(await http('/challenges/new', { ...challenge, destination: 'other@example.org' }));
@@ -130,7 +132,7 @@ test('an email Redirect forwards via the fake SMS provider without logging the m
             return { body };
         },
     });
-    const { user, headers } = await account(api);
+    const { user, headers } = await signedInUser(api);
     const { request } = api;
     const source = 'redirect@example.org';
     assert.equal((await api.http('/users/' + user.id + '/redirects', {
@@ -149,7 +151,7 @@ test('an invalid Yubico OTP returns the existing failed Login Challenge response
     const api = await start(t, {
         verifyOtp: async otp => otp === 'enroll' ? 'identifier' : '',
     });
-    const { user, headers } = await account(api);
+    const { user, headers } = await signedInUser(api);
     const { id, email } = user.credential;
     assert.equal((await api.http('/auth/update/' + id, { yubOtp: 'enroll' }, headers, 'PUT')).status, 201);
     await api.request('/challenges/new', { type: 'yubikey-otp', destination: email, sub: user.id });
@@ -165,7 +167,7 @@ test('number search reports an unavailable provider and keeps serving requests',
     const api = await start(t, {
         available: async () => { throw new Error('Provider unavailable'); },
     });
-    const { headers } = await account(api);
+    const { headers } = await signedInUser(api);
     const { request } = api;
     const response = await api.http('/numbers/any', undefined, headers);
     assert.equal(response.status, 502);
@@ -175,7 +177,7 @@ test('number search reports an unavailable provider and keeps serving requests',
 test('a rejected route returns a generic error and leaves the API running', async t => {
     const api = await start(t);
     const { request } = api;
-    const { headers } = await account(api);
+    const { headers } = await signedInUser(api);
     const response = await api.http('/devices/invalid-uuid', undefined, headers);
     assert.equal(response.status, 500);
     assert.deepEqual(await response.json(), { error: 'Internal server error' });
@@ -185,8 +187,8 @@ test('a rejected route returns a generic error and leaves the API running', asyn
 test('protected routes require a session and profile and Auth Factor changes require ownership', async t => {
     const api = await start(t);
     const { http } = api;
-    const { user, headers } = await account(api);
-    const other = await account(api, 'other@example.org');
+    const { user, headers } = await signedInUser(api);
+    const other = await signedInUser(api, 'other@example.org');
     const profile = '/users/' + user.id;
     const factor = '/auth/update/' + user.credential.id;
     const options = '/challenges/fido2-options/' + user.id;
@@ -218,8 +220,8 @@ test('protected routes require a session and profile and Auth Factor changes req
 test('only the owner can manage a Device or enroll it as an Auth Factor', async t => {
     const api = await start(t);
     const { http } = api;
-    const { user, headers } = await account(api);
-    const other = await account(api, 'other@example.org');
+    const { user, headers } = await signedInUser(api);
+    const other = await signedInUser(api, 'other@example.org');
     const { device } = await (await http('/devices', { name: 'Phone' }, headers)).json();
     const path = '/devices/' + device.id;
     for (const method of ['GET', 'PUT', 'DELETE']) {
@@ -237,8 +239,8 @@ test('only the owner can manage a Device or enroll it as an Auth Factor', async 
 test('Redirect and inbox access follows the owner for both route forms', async t => {
     const api = await start(t);
     const { http, request } = api;
-    const { user, headers } = await account(api);
-    const other = await account(api, 'other@example.org');
+    const { user, headers } = await signedInUser(api);
+    const other = await signedInUser(api, 'other@example.org');
     const data = { sourceType: 'email', source: 'in@example.org', destinationType: 'keep', destination: 'inbox' };
     const nested = '/users/' + user.id + '/redirects';
     assert.equal((await http(nested, data, other.headers)).status, 403);
@@ -253,14 +255,17 @@ test('Redirect and inbox access follows the owner for both route forms', async t
     assert.equal((await http(path, changes, headers, 'PUT')).status, 201);
     await request('/webhooks/incoming-email', { from: 'sender@example.org', to: data.source, body: 'hello' });
     const read = async path => (await http(path, undefined, headers)).json();
-    const [message] = await read(inbox);
-    assert.equal(message.body, 'hello');
-    assert.deepEqual(await read('/webhooks'), { [redirect.id]: [message] });
+    const [message] = (await read('/webhooks'))[redirect.id];
+    assert.deepEqual(message, { id: message.id, from: 'sender@example.org' });
     assert.deepEqual(await (await http('/webhooks', undefined, other.headers)).json(), {});
     assert.equal((await http(inbox, undefined, other.headers)).status, 404);
     const item = '/webhooks/' + message.id;
     assert.equal((await http(item, undefined, other.headers, 'DELETE')).status, 404);
-    assert.equal((await http(item, undefined, headers, 'DELETE')).status, 204);
+    assert.deepEqual(await read(inbox), [{ ...message, body: 'hello' }]);
+    assert.deepEqual(await read(inbox), []);
+    await request('/webhooks/incoming-email', { from: 'sender@example.org', to: data.source, body: 'second' });
+    const [second] = (await read('/webhooks'))[redirect.id];
+    assert.equal((await http('/webhooks/' + second.id, undefined, headers, 'DELETE')).status, 204);
     assert.deepEqual(await read(inbox), []);
     assert.equal((await http(nested + '/' + redirect.id, undefined, headers, 'DELETE')).status, 204);
 });
@@ -271,8 +276,8 @@ test('only the purchasing User can use and release a dedicated number', async t 
         release: async sid => sid === 'test',
     });
     const { http } = api;
-    const { headers } = await account(api);
-    const other = await account(api, 'other@example.org');
+    const { headers } = await signedInUser(api);
+    const other = await signedInUser(api, 'other@example.org');
     const source = '2025550123';
     const path = '/numbers/+1' + source;
     const purchase = '/numbers/purchase/+1' + source;
@@ -293,7 +298,7 @@ test('an enrolled FIDO Auth Factor can complete a signed Login Challenge once', 
     const { generateKeyPairSync, randomBytes, createHash, sign } = require('node:crypto');
     const cbor = require('cbor');
     const api = await start(t);
-    const { user, headers } = await account(api);
+    const { user, headers } = await signedInUser(api);
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
     const { x, y } = publicKey.export({ format: 'jwk' });
     const key = cbor.encode(new Map([[1, 2], [3, -7], [-1, 1],
@@ -323,8 +328,52 @@ test('an enrolled FIDO Auth Factor can complete a signed Login Challenge once', 
     const validate = () => api.http('/challenges/fido2-challenge', {
         sub: user.id, principal: user.credential.email, challengeResponse: { id: fido2.id, response },
     });
+    const { signature } = response;
+    response.signature = '';
+    await denied(await validate());
+    response.signature = signature;
     const result = await validate();
     assert.equal(result.status, 200);
     assert.ok(result.headers.has('x-access-token'));
     await denied(await validate());
+});
+
+test('SMS, device and YubiKey Login Challenges use enrolled factors and the configured signing key', async t => {
+    const { verify } = require('jsonwebtoken');
+    const deliveries = new Map();
+    const api = await start(t, {
+        sms: async (to, body) => deliveries.set(to, body.split(' ')[0]),
+        push: async message => deliveries.set(message.token, message.notification.body.split(' ')[0]),
+        verifyOtp: async () => 'enrolled-identifier',
+    });
+    const { user, headers } = await signedInUser(api);
+    const { device } = await (await api.http('/devices', { firebaseToken: 'phone' }, headers)).json();
+    const fields = { sms: '2025550123', deviceId: device.id, yubOtp: 'enroll' };
+    const update = await api.http('/auth/update/' + user.credential.id, fields, headers, 'PUT');
+    assert.equal(update.status, 201);
+    const { email, id } = user.credential;
+    assert.deepEqual(await api.request('/auth/signin', { email }), {
+        credential: { id, email, user: { id: user.id, preferredLoginMethod: 'email' } },
+    });
+    for (const [type, destination] of [['sms', '+12025550123'], ['yubikey-otp'], ['device', 'phone']]) {
+        const start = () => api.request('/challenges/new', { type, sub: user.id });
+        assert.deepEqual(await start(), { status: 'ok' });
+        const validate = () => api.http('/challenges/validate', {
+            sub: user.id, principal: email, challengeResponse: deliveries.get(destination) ?? type, yubotp: 'verify',
+        });
+        const result = await validate();
+        assert.equal(result.status, 200);
+        const claims = verify(result.headers.get('x-access-token'), config.jwtSecret, {
+            algorithms: ['HS256'], clockTimestamp: Date.UTC(2026, 0, 1) / 1000,
+        });
+        assert.equal(claims.sub, user.id);
+        await denied(await validate());
+        await start();
+        if (type === 'device') {
+            assert.equal((await api.http('/devices/' + device.id, undefined, headers, 'DELETE')).status, 204);
+        } else {
+            api.advance(300000);
+        }
+        await denied(await validate());
+    }
 });

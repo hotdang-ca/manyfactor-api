@@ -34,11 +34,11 @@ The old ormconfig.json is ignored. Replace any previously committed credentials 
 
 ## Browser authentication
 
-Use the /api/v1 prefix. POST /auth/signup accepts email, firstName and lastName in one transaction. It replaces POST /auth/new and POST /users. POST /auth/signin with email returns the Auth Factor ID, email, User ID and preferred login method.
+Use the /api/v1 prefix. POST /auth/signup accepts email, firstName and lastName in one transaction. It replaces POST /auth/new and POST /users. POST /auth/signin with email returns the Auth Factor ID, email, User ID and preferred Auth Factor type.
 
-POST /challenges/new with type and sub (the User ID). The API uses the enrolled destination. POST /challenges/validate with sub, principal (email) and challengeResponse. Login Challenges expire after five minutes and a newer challenge replaces the previous one. Successful validation returns a 30-minute x-access-token response header. Send it on protected requests. The legacy FIDO2 flow expects the HTTPS origin at RP_ID.
+POST /challenges/new with type and sub (the User ID). The API uses the enrolled destination. POST /challenges/validate with sub, principal (email) and challengeResponse. Login Challenges expire after five minutes and a newer Login Challenge replaces the previous one. Successful validation returns a 30-minute x-access-token response header. Send it on protected requests. The legacy FIDO2 flow expects the HTTPS origin at RP_ID.
 
-GET /webhooks lists inbox messages grouped by owned Redirect ID. GET /webhooks/:id takes a Redirect ID and DELETE /webhooks/:id takes a message ID. Delete a dedicated SMS Redirect before releasing its number.
+GET /webhooks lists inbox metadata grouped by owned Redirect ID. GET /webhooks/:id consumes pending messages for a Redirect ID and DELETE /webhooks/:id takes a message ID. Delete a dedicated SMS Redirect before releasing its number.
 
 ## Local checks
 

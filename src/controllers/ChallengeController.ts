@@ -54,7 +54,7 @@ export class ChallengeController {
             } else if (type === ChallengeType.SMS) {
                 await this.providers.sms('+1' + destination, body);
             } else if (type === ChallengeType.DEVICE) {
-                await this.notificationService.sendMessage(factor.user.id, destination, new FirebaseMessage(body, 'Manyfactor.io Authentication'));
+                await this.notificationService.sendMessage(destination, factor.user.id, new FirebaseMessage(body, 'Manyfactor.io Authentication'));
             }
         } catch {
             await this.challengeService.consume(record, factor);
@@ -88,6 +88,7 @@ export class ChallengeController {
     }
 
     public async getFido2ChallengeOptions(req: Request, res: Response) {
+        if (!z.uuid().safeParse(req.params.challengeId).success) return res.sendStatus(404);
         const factor = await this.credentialsService.getById(req.params.challengeId);
         if (!factor?.user || !this.destination(ChallengeType.FIDO, factor)) return res.sendStatus(404);
         const options = await this.fido.assertionOptions();

@@ -18,13 +18,13 @@ export class ChallengeService {
         return this.db.findOneBy(Challenge, { sub, expiresAt: MoreThan(new Date(this.now())) });
     }
 
-    public async consume(challenge: Challenge, credential: Credential, counter?: number) {
+    public async consume(challenge: Challenge, factor: Credential, counter?: number) {
         return this.db.transaction(async db => {
             // A factor change during verification invalidates the proof.
             const current = await db.findOne(Credential, {
-                where: { id: credential.id }, lock: { mode: 'pessimistic_write' },
+                where: { id: factor.id }, lock: { mode: 'pessimistic_write' },
             });
-            if (!current || current.updatedAt.getTime() !== credential.updatedAt.getTime()) return false;
+            if (!current || current.updatedAt.getTime() !== factor.updatedAt.getTime()) return false;
             const result = await db.delete(Challenge, {
                 id: challenge.id, expiresAt: MoreThan(new Date(this.now())),
             });

@@ -144,6 +144,11 @@ export function createApp(db: EntityManager, config: AppConfig, providers: Provi
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-shared-sms`, route(webhooksController.incomingSharedSms));
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-email`, route(webhooksController.incomingEmail));
 
+    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}`, route(sharedProviderController.getAll));
+    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/:id`, route(sharedProviderController.getById));
+    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/name/:name`, route(sharedProviderController.findByName));
+    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/number/:number`, route(sharedProviderController.findByNumber));
+
     app.use(API_BASE, jwt.authenticate);
     app.use(API_BASE, (req, res, next) => {
         const { user, userId, sub } = req.body ?? {};
@@ -177,10 +182,6 @@ export function createApp(db: EntityManager, config: AppConfig, providers: Provi
     app.get(`${API_BASE}/${NUMBERS_ENDPOINT}/shortcode/:shortCode`, route(numbersController.findSharedProviderNumber));
     app.post(`${API_BASE}/${NUMBERS_ENDPOINT}/purchase/:phoneNumber`, route(numbersController.purchase));
     app.delete(`${API_BASE}/${NUMBERS_ENDPOINT}/:phoneNumber`, route(numbersController.release));
-    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}`, route(sharedProviderController.getAll));
-    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/:id`, route(sharedProviderController.getById));
-    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/name/:name`, route(sharedProviderController.findByName));
-    app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/number/:number`, route(sharedProviderController.findByNumber));
     app.get(`${API_BASE}/${DEVICE_ENDPOINT}/:id`, route(deviceController.getById));
     app.put(`${API_BASE}/${DEVICE_ENDPOINT}/:id`, route(deviceController.updateById));
     app.post(`${API_BASE}/${DEVICE_ENDPOINT}`, route(deviceController.create));

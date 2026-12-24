@@ -1,8 +1,8 @@
-import { localNumber } from './NumbersService';
+import { localNumber, lockSource, numberVariants } from '../utils/redirect-source';
 import { Device } from '../entity/Device';
 import { PhoneNumber } from '../entity/PhoneNumber';
 import { DestinationType } from '../enums/DestinationType';
-import { EntityManager, In } from 'typeorm';
+import { EntityManager } from 'typeorm';
 
 import { Redirect } from '../entity/Redirect';
 import { SourceType } from '../enums/SourceType';
@@ -25,9 +25,9 @@ export class RedirectsService {
                 return null;
             }
             // Serialize claims on the same incoming address, including concurrent creates.
-            await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [source]);
+            await lockSource(db, source);
             if (sourceType === SourceType.SMS && !await db.existsBy(PhoneNumber, {
-                phoneNumber: In([source, '+1' + source]), user,
+                phoneNumber: numberVariants(source), user,
             })) return null;
             const others = await db.findBy(Redirect, { source, sourceType });
             const codes = record.sharedSecondarySource?.split(',').map(code => code.trim());
