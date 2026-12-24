@@ -11,7 +11,24 @@ const providers = {
 };
 const config = { jwtSecret: randomUUID(), hotpSecret: randomUUID(), rpId: 'localhost', orderRecipients: [], orderSenders: [] };
 
-async function start(t, fakes = {}, settings = {}) {
+function start(t, fakes = {}, settings = {}) {
+    return startApp(t, fakes, settings, db => db.runMigrations());
+}
+
+function startBeforeMigration(t, name) {
+    return startApp(t, {}, {}, async db => {
+        const { MigrationExecutor } = require('typeorm');
+        const executor = new MigrationExecutor(db);
+        const pending = await executor.getPendingMigrations();
+        const boundary = pending.findIndex(migration => migration.name === name);
+        assert.notEqual(boundary, -1, `Unknown migration: ${name}`);
+        for (const migration of pending.slice(0, boundary)) {
+            await executor.executeMigration(migration);
+        }
+    });
+}
+
+async function startApp(t, fakes, settings, migrate) {
     const { database } = require('../dist/database');
     const url = require('../scripts/test-db.cjs').testDatabaseUrl();
     const schema = 'test_' + randomUUID().replaceAll('-', '');
@@ -26,7 +43,7 @@ async function start(t, fakes = {}, settings = {}) {
     await db.query('CREATE SCHEMA "' + schema + '"');
     const [active] = await db.query('SELECT current_schema() AS name');
     assert.equal(active.name, schema);
-    await db.runMigrations();
+    await migrate(db);
     let time = Date.UTC(2026, 0, 1);
     const codes = new Map();
     const email = async (to, subject, text) => codes.set(to, text.split(' ')[0]);
@@ -91,4 +108,4 @@ async function denied(response) {
     assert.ok([400, 401, 403, 404].includes(response.status));
 }
 
-module.exports = { start, config, signup, signedInUser, denied };
+module.exports = { start, startBeforeMigration, config, signup, signedInUser, denied };

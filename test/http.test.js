@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { trackPayload } = require('./confidentiality');
-const { start, signup, signedInUser, denied } = require('./http');
+const { start, startBeforeMigration, signup, signedInUser, denied } = require('./http');
 
 test('GET /api/v1/health reports readiness', async t => {
     const { request } = await start(t);
@@ -207,15 +207,14 @@ test('Redirects require a name on create and update and retain the trimmed name'
 });
 
 test('legacy Redirects keep their routing and gain visible names on upgrade', async t => {
-    const api = await start(t);
+    const migration = 'RedirectName1798150000003';
+    const api = await startBeforeMigration(t, migration);
     const { user, headers } = await signedInUser(api);
-    // Recreate the legacy column layout in this test's isolated schema.
-    await api.db.query('ALTER TABLE redirect DROP COLUMN name');
-    await api.db.query('DELETE FROM migrations WHERE name = $1', ['RedirectName1798150000003']);
     const existing = await api.db.query(`INSERT INTO redirect (source, "sourceType", destination, "destinationType", "userId")
         VALUES ($1, 'email', 'inbox', 'keep', $3), ($2, 'email', 'inbox', 'keep', $3) RETURNING id, source`,
     ['billing@example.org', ' \t\n', user.id]);
-    await api.db.runMigrations();
+    const [first] = await api.db.runMigrations();
+    assert.equal(first.name, migration);
     const list = await api.http('/users/' + user.id + '/redirects', undefined, headers);
     const { redirects } = await list.json();
     for (const { id, source } of existing) {

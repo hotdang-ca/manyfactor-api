@@ -63,6 +63,8 @@ An exported `TEST_DATABASE_URL` takes precedence over the generated URL. To use 
 
 Each HTTP test runs migrations in a fresh schema and drops that schema on completion. Tests use fake providers, an injectable clock and an ephemeral loopback HTTP port. Live provider settings are unnecessary.
 
+For upgrade tests, use `const api = await startBeforeMigration(t, 'RedirectName1798150000003')` from `test/http.js` with the exact migration class name. It runs only the earlier migrations in a fresh schema. Seed legacy rows, then call `await api.db.runMigrations()` to apply all remaining migrations before exercising the current API. See the legacy Redirect test in `test/http.test.js`.
+
 For webhook confidentiality tests, call `trackPayload(t, api.db)` from `test/confidentiality.js` before sending its marker through HTTP. Call `await assertConfidential(response)` to check the response, both output streams and every table in the test schema. Omit the response when the caller is authorized to receive the body.
 
 ## Login and authorization tests
