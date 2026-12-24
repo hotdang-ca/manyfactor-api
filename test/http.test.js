@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { trackPayload } = require('./confidentiality');
 const { start, signup, signedInUser, denied } = require('./http');
 
 test('GET /api/v1/health reports readiness', async t => {
@@ -68,13 +69,12 @@ test('an email Redirect forwards via the fake SMS provider without logging the m
     assert.equal((await api.http('/users/' + user.id + '/redirects', {
         source, sourceType: 'email', destinationType: 'sms', destination: '2025550123',
     }, headers)).status, 200);
-    const log = t.mock.method(console, 'log', () => {});
-    const body = randomUUID();
+    const { marker: body, assertConfidential } = trackPayload(t, api.db);
     await request('/webhooks/incoming-email', { to: source, from: 'sender@example.org', body });
     assert.equal(deliveries.length, 1);
     assert.equal(deliveries[0].to, '+12025550123');
     assert.ok(deliveries[0].body.includes(body));
-    assert.ok(!log.mock.calls.some(call => JSON.stringify(call.arguments).includes(body)));
+    await assertConfidential();
 });
 
 test('an invalid Yubico OTP returns the existing failed Login Challenge response', async t => {

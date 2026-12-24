@@ -19,7 +19,8 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "db:test:up": "node scripts/test-db.cjs up",
     "db:test:down": "node scripts/test-db.cjs down",
-    "doctor": "node scripts/doctor.cjs"
+    "doctor": "node scripts/doctor.cjs",
+    "test:focused": "npm run ts:build && node --test"
   },
   "author": "James Perih <james@fourandahalfgiraffes.ca>",
   "license": "UNLICENSED",
@@ -44,13 +45,13 @@
   "devDependencies": {
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "nodemon": "^3.1.10",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.77.0"
   },
   "engines": {
-    "node": "24.x"
+    "node": "26.x"
   }
 }

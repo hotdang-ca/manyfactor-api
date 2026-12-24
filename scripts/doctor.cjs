@@ -3,7 +3,7 @@ const { testDatabaseUrl } = require('./test-db.cjs');
 
 async function doctor() {
     const major = require('../package.json').engines.node.split('.')[0];
-    if (process.versions.node.split('.')[0] !== major) throw new Error('Use Node ' + major + ' (nvm use)');
+    if (process.versions.node.split('.')[0] !== major) throw new Error('Use Node ' + major + ' on PATH');
     console.log('Node ' + process.version);
     const deps = spawnSync(process.execPath, [process.env.npm_execpath, 'ls', '--depth=0'], { stdio: 'ignore' });
     if (deps.status !== 0) throw new Error('Check dependencies with npm ls or reinstall with npm ci');

@@ -8,7 +8,8 @@ async function enrollFido(api, { user, headers }) {
     const cbor = require('cbor');
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
     const { x, y } = publicKey.export({ format: 'jwk' });
-    const key = cbor.encode(new Map([[1, 2], [3, -7], [-1, 1],
+    // Wait for all CBOR stream chunks on Node 26.
+    const key = await cbor.encodeAsync(new Map([[1, 2], [3, -7], [-1, 1],
         [-2, Buffer.from(x, 'base64url')], [-3, Buffer.from(y, 'base64url')]]));
     const id = randomBytes(32);
     const hash = data => createHash('sha256').update(data).digest();
@@ -18,9 +19,10 @@ async function enrollFido(api, { user, headers }) {
     }));
     const options = await (await api.http('/challenges/fido2-options/' + user.id, undefined, headers)).json();
     const authData = Buffer.concat([rp, Buffer.from([65]), Buffer.alloc(21), Buffer.from([id.length]), id, key]);
+    const attestationObject = await cbor.encodeAsync({ fmt: 'none', attStmt: {}, authData });
     const fido2 = { id: id.toString('base64url'), response: {
         clientDataJSON: clientData('webauthn.create', Buffer.from(options.challenge, 'base64').toString('base64url')).toString('base64url'),
-        attestationObject: cbor.encode({ fmt: 'none', attStmt: {}, authData }).toString('base64url'),
+        attestationObject: attestationObject.toString('base64url'),
     } };
     assert.equal((await api.http('/auth/update/' + user.credential.id, { fido2 }, headers, 'PUT')).status, 201);
     assert.equal((await api.http('/auth/update/' + user.credential.id, { fido2 }, headers, 'PUT')).status, 400);

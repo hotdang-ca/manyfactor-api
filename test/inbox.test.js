@@ -1,10 +1,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { trackPayload } = require('./confidentiality');
 const { start, signedInUser } = require('./http');
 
-async function inbox(t, settings) {
+async function inbox(t, settings, fakes = {}) {
     const api = await start(t, {
+        ...fakes,
         purchase: async phoneNumber => ({ phoneNumber, sid: 'test' }),
     }, settings);
     const { headers } = await signedInUser(api);
@@ -85,11 +87,7 @@ test('all three webhook sources keep bodies out of PostgreSQL and application ou
     const email = await api.redirect();
     const forwarded = await api.redirect({ source: 'forward@example.org', destinationType: 'email', destination: 'member@example.org' });
 
-    let output = '';
-    for (const stream of [process.stdout, process.stderr]) {
-        t.mock.method(stream, 'write', chunk => { output += chunk.toString(); return true; });
-    }
-    const marker = randomUUID();
+    const { marker, assertConfidential } = trackPayload(t, api.db);
     assert.equal((await api.http('/webhooks/incoming-sms', {
         To: '+1' + number, From: '+12025550125', Body: marker + 'sms',
     })).status, 200);
@@ -99,11 +97,7 @@ test('all three webhook sources keep bodies out of PostgreSQL and application ou
         to: 'forward@example.org', from: 'sender@example.org', body: marker + 'forward',
     });
 
-    const tables = await api.db.query('SELECT tablename FROM pg_tables WHERE schemaname = current_schema()');
-    for (const { tablename } of tables) {
-        const rows = await api.db.query('SELECT * FROM "' + tablename.replaceAll('"', '""') + '"');
-        assert.ok(!JSON.stringify(rows).includes(marker), tablename);
-    }
+    await assertConfidential();
     const rows = await api.records();
     for (const [id, sourceType, sender, suffix] of [
         [sms, 'sms', '+12025550125', 'sms'], [shared, 'shared-sms', '45678', 'shared'],
@@ -115,27 +109,29 @@ test('all three webhook sources keep bodies out of PostgreSQL and application ou
         assert.deepEqual(await api.read(id), [{ id: row.id, from: sender, body: marker + suffix }]);
     }
     assert.deepEqual(await api.read(forwarded), []);
-    assert.ok(!output.includes(marker));
+    await assertConfidential();
     assert.equal(rows.find(r => r.redirectId === forwarded)?.status, 'delivered');
 });
 
 test('malformed webhook JSON does not expose body fragments in errors or logs', async t => {
     const api = await start(t);
-    let errors = '';
-    t.mock.method(process.stderr, 'write', chunk => { errors += chunk.toString(); return true; });
-    const response = await api.http('/webhooks/incoming-email', '{"body":private}');
+    const { marker, assertConfidential } = trackPayload(t, api.db);
+    const response = await api.http('/webhooks/incoming-email', '{"body":' + marker + '}');
     assert.equal(response.status, 400);
-    assert.ok(!(await response.text()).includes('private'));
-    assert.ok(!errors.includes('private'));
+    await assertConfidential(response);
 });
 
 test('a failed forward leaves an expired receipt without an inbox body', async t => {
-    const api = await inbox(t);
+    const api = await inbox(t, {}, {
+        sms: async (_to, text) => { throw new Error('Provider rejected ' + text); },
+    });
     const id = await api.redirect({ destinationType: 'sms', destination: '2025550123' });
+    const { marker, assertConfidential } = trackPayload(t, api.db);
     const response = await api.http('/webhooks/incoming-email', {
-        to: 'in@example.org', from: 'sender@example.org', body: randomUUID(),
+        to: 'in@example.org', from: 'sender@example.org', body: marker,
     });
     assert.equal(response.status, 500);
+    await assertConfidential(response);
     assert.equal((await api.records())[0]?.status, 'expired');
     assert.deepEqual(await api.read(id), []);
 });

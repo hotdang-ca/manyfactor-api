@@ -1,16 +1,16 @@
 # Manyfactor API
 
-Use Node 24, npm and PostgreSQL 16. Run these commands in the API repository.
+Use the system Node 26 runtime, npm and PostgreSQL 16. Run these commands in the API repository.
 
 ## Local setup
 
 ```sh
-nvm use
+node --version
 npm ci
 cp .env.example .env
 ```
 
-Supply real settings locally through the environment. Keep .env private. When using a local file, Node 24 can load it with the commands below. Database commands require only DATABASE_URL. Run migrations before starting the server.
+Supply real settings locally through the environment. Keep .env private. When using a local file, Node can load it with the commands below. Database commands require only DATABASE_URL. Run migrations before starting the server.
 
 ```sh
 npm run ts:build
@@ -56,16 +56,18 @@ npm run db:test:down
 ```
 
 - `doctor` checks Node, installed dependencies, database connectivity and permission to create schemas.
-- `check` runs ESLint, TypeScript and the full test suite. For a single file, build with `npm run ts:build` and run `node --test test/http.test.js` or `node --test test/startup.test.js`.
+- `check` runs ESLint, TypeScript and the full test suite. Run `npm run test:focused -- test/inbox.test.js` to build once and run selected test files.
 - `db:test:down` removes the test container, its temporary data and the generated URL. The test Compose project is separate from the deployment stack.
 
 An exported `TEST_DATABASE_URL` takes precedence over the generated URL. To use an existing PostgreSQL server, select a dedicated database ending in `_test` and omit the `options` query parameter. Its role needs permission to create schemas. Skip both Compose commands in this case.
 
 Each HTTP test runs migrations in a fresh schema and drops that schema on completion. Tests use fake providers, an injectable clock and an ephemeral loopback HTTP port. Live provider settings are unnecessary.
 
+For webhook confidentiality tests, call `trackPayload(t, api.db)` from `test/confidentiality.js` before sending its marker through HTTP. Call `await assertConfidential(response)` to check the response, both output streams and every table in the test schema. Omit the response when the caller is authorized to receive the body.
+
 ## Login and authorization tests
 
-Run `npm run check` with the test database available. For a focused run after building, use `node --test test/authorization.test.js test/login-lifecycle.test.js test/login-contract.test.js`.
+Run `npm run check` with the test database available. For a focused run, use `npm run test:focused -- test/authorization.test.js test/login-lifecycle.test.js test/login-contract.test.js`.
 
 - Register each new endpoint in `test/authorization.test.js`. Add a protected case with the expected owner and other User responses, or list an intentionally public route in `publicRoutes`. The test compares that inventory with the routes Express registers.
 - Add each new Auth Factor to the lifecycle cases in `test/login-lifecycle.test.js`. The injected clock tests both sides of the five-minute expiry boundary.
