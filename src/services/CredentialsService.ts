@@ -1,21 +1,19 @@
 import { Credential } from "../entity/Credential"
-import { getRepository } from 'typeorm';
+import { EntityManager } from 'typeorm';
 
 export class CredentialsService {
-    constructor() {
-        console.log('Credentials Service created.');
-    }
+    constructor(private readonly db: EntityManager) {}
 
     public async create(credentialData: Credential): Promise<Credential> {
-        const created = getRepository(Credential).create(credentialData);
-        const result = await getRepository(Credential).save(created);
+        const created = this.db.getRepository(Credential).create(credentialData);
+        const result = await this.db.getRepository(Credential).save(created);
 
         return result;
     }
 
     public async getById(credentialId: string): Promise<Credential> {
-        const credential: Credential = await getRepository(Credential)
-            .findOneOrFail(credentialId, { relations: [ 'user' ]});
+        const credential: Credential = await this.db.getRepository(Credential)
+            .findOneOrFail({ where: { id: credentialId }, relations: [ 'user' ]});
 
         if (!credential) {
             throw new Error("No such credential.");
@@ -25,18 +23,18 @@ export class CredentialsService {
     }
 
     public async updateById(credentialId: string, updateData: Credential): Promise<Credential> {
-        const credential = await getRepository(Credential).findOne(credentialId);
+        const credential = await this.db.getRepository(Credential).findOne({ where: { id: credentialId } });
         if (!credential) {
             throw new Error("No such credential");
         }
 
-        getRepository(Credential).merge(credential, updateData);
-        const result = await getRepository(Credential).save(credential);
+        this.db.getRepository(Credential).merge(credential, updateData);
+        const result = await this.db.getRepository(Credential).save(credential);
         return result;
     }
 
     public async getByEmail(email: string): Promise<Credential> {
-        const credential: Credential = await getRepository(Credential).findOne(
+        const credential: Credential = await this.db.getRepository(Credential).findOne(
             {
                 where: [
                     { email }

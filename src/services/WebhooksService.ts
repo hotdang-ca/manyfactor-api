@@ -1,56 +1,15 @@
-import * as Mailgun from 'mailgun-js';
+import { Providers } from '../providers';
 
-/**
- * I should do some non-controller things, really.
- */
 export class WebhooksService {
-    private readonly mailgunApi: Mailgun.Mailgun;
-    private readonly twilioClient: any;
+    constructor(private readonly providers: Pick<Providers, 'sms' | 'email'>) {}
 
-    constructor() {    
-        this.mailgunApi = new Mailgun({
-            apiKey: '***REMOVED***',
-            domain: 'mg.manyfactor.io',
-        });
-        
-        this.twilioClient = require('twilio')('***REMOVED***', '***REMOVED***', { 
-            lazyLoading: true 
-        });
-
-        console.log('Webhooks Service created.');
+    public sendSms(destination: string, body: String, callback: (response: unknown) => void) {
+        return this.providers.sms('+1' + destination, `ManyFactor.io redirected your Message:\n\n${body}`)
+            .then(callback, () => callback('Error sending SMS'));
     }
 
-    public sendSms(destination: string, body: String, callback: (response: any) => void) {
-        // TODO: some magic parsing of content
-        this.twilioClient.messages
-            .create({
-                body: `ManyFactor.io redirected your Message:\n\n${body}`,
-                from: '+13069922727',
-                to: `+1${destination}`,
-            })
-            .then((messageResponse: any) => {
-                callback(messageResponse);
-            })
-            .catch((error: any) => {
-                console.error('Error sending sms: ', error);
-                throw new Error(error.message);
-            });
-    }
-
-    public sendEmail(from: string, destination: string, body: string, callback: (response: any) => void) {
-        // send out as email
-        const data = {
-            from: 'Manyfactor.io <manyfactor@mg.manyfactor.io>',
-            to: destination,
-            subject: `ManyFactor.io redirected a message from ${from}`,
-            text: body,
-        };
-
-        this.mailgunApi.messages().send(data, function (error: Mailgun.Error, body: Mailgun.messages.SendResponse) {
-            // TODO: maybe log the message?
-            // TODO: maybe check for errors?
-            // tell twilio we're all good
-            callback(body);
-        });
+    public sendEmail(from: string, destination: string, body: string, callback: (response: unknown) => void) {
+        return this.providers.email(destination, `ManyFactor.io redirected a message from ${from}`, body)
+            .then(callback, () => callback('Error sending email'));
     }
 }

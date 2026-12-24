@@ -1,35 +1,30 @@
-import { getRepository } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { Challenge } from "../entity/Challenge";
 import { ChallengeType } from '../enums/ChallengeType';
 
 export class ChallengeService {
-    constructor() {
-        console.log('Challenge Service created.');
-    }
+    constructor(private readonly db: EntityManager) {}
 
     public async create(data: Challenge): Promise<Challenge> {
         // delete all existing
         const { destination } = data;
 
-        console.log(`Clearing existing challenges for ${destination}`)
-        await getRepository(Challenge)
+        await this.db.getRepository(Challenge)
             .createQueryBuilder()
             .delete()
             .from(Challenge)
             .where("destination = :destination", { destination })
             .execute();
 
-        const created = getRepository(Challenge).create(data);
-        const result = await getRepository(Challenge).save(created);
+        const created = this.db.getRepository(Challenge).create(data);
+        const result = await this.db.getRepository(Challenge).save(created);
 
         return result;
     }
 
     public async getChallenge(principal: string, challenge: string): Promise<Challenge> {
-        console.log('principal', principal);
-        console.log('challenge', challenge);
 
-        let challengeResponse: Challenge = await getRepository(Challenge).findOne(
+        let challengeResponse: Challenge = await this.db.getRepository(Challenge).findOne(
             {
                 where: [
                     { 
@@ -41,10 +36,9 @@ export class ChallengeService {
         );
 
         if (!challengeResponse) {
-            console.log('Maybe it is yubiKey?');
 
             // maybe it's a yubikey?
-            challengeResponse = await getRepository(Challenge).findOne(
+            challengeResponse = await this.db.getRepository(Challenge).findOne(
                 {
                     where: [
                         {
@@ -60,30 +54,29 @@ export class ChallengeService {
             }
         }
 
-        // console.log('Found a challenge: ', challengeResponse);
 
         return challengeResponse;
     }
 
     public async remove(challenge: Challenge): Promise<void> {
-        await getRepository(Challenge).delete(challenge.id);
+        await this.db.getRepository(Challenge).delete(challenge.id);
         // TODO: we will remove the challenge, but we should log the event
         // TODO: remove, but based on the type
     }
 
     public async updateById(challengeId: string, updateData: Challenge): Promise<Challenge> {
-        const challenge = await getRepository(Challenge).findOne(challengeId);
+        const challenge = await this.db.getRepository(Challenge).findOne({ where: { id: challengeId } });
         if (!challenge) {
             throw new Error("No such challenge");
         }
 
-        getRepository(Challenge).merge(challenge, updateData);
-        const result = await getRepository(Challenge).save(challenge);
+        this.db.getRepository(Challenge).merge(challenge, updateData);
+        const result = await this.db.getRepository(Challenge).save(challenge);
         return result;
     }
 
     public async getByEmail(email: string): Promise<Challenge> {
-        const challenge: Challenge = await getRepository(Challenge).findOne(
+        const challenge: Challenge = await this.db.getRepository(Challenge).findOne(
             {
                 where: [
                     { destination: email }
@@ -99,7 +92,7 @@ export class ChallengeService {
     }
 
     public async getByChallengeId(challengeId: string): Promise<Challenge> {
-        const challenge: Challenge = await getRepository(Challenge).findOneOrFail(
+        const challenge: Challenge = await this.db.getRepository(Challenge).findOneOrFail(
             {
                 where: [
                     {
@@ -118,7 +111,7 @@ export class ChallengeService {
     }
 
     public async getBySMS(sms: string): Promise<Challenge> {
-        const challenge: Challenge = await getRepository(Challenge).findOne(
+        const challenge: Challenge = await this.db.getRepository(Challenge).findOne(
             {
                 where: [
                     { destination: sms }

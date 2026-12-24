@@ -1,11 +1,10 @@
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 
 export class InMemoryStoreService {
     private _memoryStore: Map<string,any[]>;
 
     constructor() {
         this._memoryStore = new Map<string,any[]>();
-        console.log('InMemory Service created.');
     }
 
     public getMemory(key: string): any {
@@ -21,23 +20,16 @@ export class InMemoryStoreService {
         memoryContents.push(
             {
                 ...contents,
-                id: uuidv4(),
+                id: randomUUID(),
             });
 
         this._memoryStore.set(key, memoryContents);
-        let size = 0;
-        this._memoryStore.forEach((content) => {
-            size += content.length;
-        })
-
-        console.log(`${size} 2FAs in memory.`, this._memoryStore);
     }
 
     public deleteMemory(redirectId: string): void {
         this._memoryStore.forEach((content) => {
             const idx = content.findIndex((c) => c.id === redirectId);
             if (idx > -1) {
-                console.log(`found at ${idx}:`, content[idx]);
                 let newArray = content;
                 newArray.splice(idx, 1);
                 content = newArray;
@@ -47,7 +39,6 @@ export class InMemoryStoreService {
     }
 
     public getAllMemories(): any {
-        console.log('memoryStore', this._memoryStore);
         return this._memoryStore;
     }
 }

@@ -1,23 +1,21 @@
 import { SharedServiceProvider } from "../entity/SharedServiceProvider";
-import { getRepository } from "typeorm";
+import { EntityManager } from "typeorm";
 
 export class SharedProviderService {
-    constructor() {
-        console.log('Shared Providers Service created.');
-    }
+    constructor(private readonly db: EntityManager) {}
 
     public async getAll(): Promise<SharedServiceProvider[]> {
-        const allProviders: SharedServiceProvider[] = await getRepository(SharedServiceProvider).find();
+        const allProviders: SharedServiceProvider[] = await this.db.getRepository(SharedServiceProvider).find();
         return allProviders;
     }
 
     public async getById(id: string): Promise<SharedServiceProvider> {
-        const sharedProvider: SharedServiceProvider = await getRepository(SharedServiceProvider).findOne(id);
+        const sharedProvider: SharedServiceProvider = await this.db.getRepository(SharedServiceProvider).findOne({ where: { id: id } });
         return sharedProvider;
     }
 
     public async getByName(name: string): Promise<SharedServiceProvider[]> {
-        const sharedProviders: SharedServiceProvider[] = await getRepository(SharedServiceProvider)
+        const sharedProviders: SharedServiceProvider[] = await this.db.getRepository(SharedServiceProvider)
             .createQueryBuilder('sharedProvider')
             .where('LOWER(sharedProvider.name) like :name', { name: `%${name.toLowerCase()}%`})
             .getMany();
@@ -26,7 +24,7 @@ export class SharedProviderService {
     }
 
     public async getByNumber(number: string): Promise<SharedServiceProvider[]> {
-        const sharedProviders: SharedServiceProvider[] = await getRepository(SharedServiceProvider)
+        const sharedProviders: SharedServiceProvider[] = await this.db.getRepository(SharedServiceProvider)
             .createQueryBuilder('sharedProvider')
             .where('sharedProvider.phoneNumbers like :number', { number: `%${number}%`})
             .getMany();

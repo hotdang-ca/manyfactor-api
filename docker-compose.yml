@@ -3,8 +3,9 @@ version: '2'
 services:
   api:
     restart: always
+    env_file: .env
     ports: 
-      - "3001:3001"
+      - "3001:${PORT:-3001}"
     container_name: manyfactor_api
     build:
       context: .

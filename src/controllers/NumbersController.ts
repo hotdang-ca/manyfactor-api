@@ -44,7 +44,7 @@ export class NumbersController {
 
     public async purchase(req: Request, res: Response) {
         const { phoneNumber } = req.params;
-        const { sub } = req.jwt as any;
+        const { sub } = res.locals.jwt;
 
         try {
             const purchaseRecord = await this.numbersService.purchase(phoneNumber, sub);
@@ -59,7 +59,7 @@ export class NumbersController {
 
     public async release(req: Request, res: Response) {
         const { phoneNumber } = req.params;
-        const { sub } = req.jwt as any;
+        const { sub } = res.locals.jwt;
 
         // TODO: consider holding on to the number for re-use
         const releaseRecord = await this.numbersService.release(phoneNumber, sub);

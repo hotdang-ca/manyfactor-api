@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 const cors = require('cors');
-const JWTExpress = require('jwt-express');
+import { sessions } from './session';
+import { AppConfig, Providers } from './providers';
 
-import * as bodyParser from 'body-parser';
-import * as express from 'express';
-import { createConnection } from 'typeorm';
+import express from 'express';
+import { EntityManager } from 'typeorm';
 
 // TODO: isolate these as separate concerns
 import { CredentialsController } from './controllers/CredentialsController';
@@ -29,7 +29,6 @@ import { NumbersController } from './controllers/NumbersController';
 import { DeviceController } from './controllers/DeviceController';
 import { NotificationService } from './services/NotificationService';
 
-const PORT = 3001;
 
 const API_BASE = '/api/v1';
 const CREDENTIALS_ENPOINT = 'auth';
@@ -41,48 +40,22 @@ const NUMBERS_ENDPOINT = 'numbers';
 const PROVIDERS_ENDPOINT = 'providers';
 const DEVICE_ENDPOINT = 'devices';
 
-const usersService = new UsersService();
-const credentialsService = new CredentialsService();
-const challengeService = new ChallengeService();
-const redirectsService = new RedirectsService();
-const webhooksService = new WebhooksService();
-const inMemoryStoreService = new InMemoryStoreService();
-const numbersService = new NumbersService();
-const sharedProviderService = new SharedProviderService();
-const sharedNumbersService = new SharedNumberService();
-const deviceService = new DeviceService();
-const notificationService = new NotificationService(deviceService);
-
-const jwt = new JWTExpress(
-    'manyfactor-io',
-    'X-Access-Token',
-    '30m',
-    // .issue()
-    (req:any, res:any, setPayload: (payload: any) => void) => {
-        setPayload({
-            principal: req.body.principal,
-            sub: req.body.sub,
-        });
-        console.log('JWT issued');
-    },
-    // .verify()
-    (req:any, payload: any, next: any) => {
-        console.log('JWT verified', payload);
-        req.jwt = payload; // add payload to req.jwt
-        next();
-    }
-);
-
-if (!jwt) {
-
-} else {
-    console.log('JWT Initialized.');
-}
-
-
-createConnection().then((connection) => {
+export function createApp(db: EntityManager, config: AppConfig, providers: Providers, now = Date.now) {
+    const usersService = new UsersService(db);
+    const credentialsService = new CredentialsService(db);
+    const challengeService = new ChallengeService(db);
+    const redirectsService = new RedirectsService(db);
+    const webhooksService = new WebhooksService(providers);
+    const inMemoryStoreService = new InMemoryStoreService();
+    const numbersService = new NumbersService(db, providers);
+    const sharedProviderService = new SharedProviderService(db);
+    const sharedNumbersService = new SharedNumberService(db);
+    const deviceService = new DeviceService(db);
+    const notificationService = new NotificationService(deviceService, providers);
+    const jwt = sessions(config.jwtSecret, now);
     const app = express();
-    app.use(bodyParser.json());
+    app.use(express.json());
+    app.use(API_BASE + '/webhooks', express.urlencoded({ extended: false }));
     
     const corsOptions = {
         allowedHeaders: [
@@ -94,7 +67,7 @@ createConnection().then((connection) => {
         ],
     };
     app.use(cors(corsOptions));
-    console.log('CORS Set.');
+    app.get(API_BASE + '/health', (_req, res) => res.json({ status: 'ok' }));
 
     /**
      * Init controllers
@@ -123,7 +96,7 @@ createConnection().then((connection) => {
     /**
      * Credentials, eg, account management
      */
-    const credentialsController = new CredentialsController(credentialsService);
+    const credentialsController = new CredentialsController(credentialsService, providers);
     
     /**
      * Challenges, creating new challenges and verification
@@ -132,6 +105,8 @@ createConnection().then((connection) => {
         challengeService,
         credentialsService,
         notificationService,
+        providers,
+        config,
     );
 
     /**
@@ -142,6 +117,7 @@ createConnection().then((connection) => {
         redirectsService,
         inMemoryStoreService,
         notificationService,
+        config,
     );
 
     const deviceController = new DeviceController(deviceService);
@@ -149,9 +125,9 @@ createConnection().then((connection) => {
     /**
      * Authenticated
      */
-    app.get(`${API_BASE}/${USERS_ENDPOINT}`, jwt.verify(), usersController.list);
-    app.put(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.verify(), usersController.updateById);
-    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, /* jwt.verify(), */ usersController.getById); // TODO: protect with jwt
+    app.get(`${API_BASE}/${USERS_ENDPOINT}`, jwt.authenticate, usersController.list);
+    app.put(`${API_BASE}/${USERS_ENDPOINT}/:id`, jwt.authenticate, usersController.updateById);
+    app.get(`${API_BASE}/${USERS_ENDPOINT}/:id`, /* jwt.authenticate, */ usersController.getById); // TODO: protect with jwt
     app.get(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.listByUserId);
     app.post(`${API_BASE}/${USERS_ENDPOINT}/:id/redirects`, redirectsController.create);
     // a little bit of a filter, though we don't use :userId
@@ -171,7 +147,7 @@ createConnection().then((connection) => {
 
     /**
      * Authenticated
-     * jwt.verify(),
+     * jwt.authenticate,
      */
     app.put(`${API_BASE}/${CREDENTIALS_ENPOINT}/update/:id`, credentialsController.updateById);
     //TODO: ^^ put this in proper RESTful place
@@ -180,10 +156,10 @@ createConnection().then((connection) => {
      * Unauthenticated
      */
     app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/new`, challengeController.create);
-    app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/validate`, jwt.issue(), challengeController.validate);
+    app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/validate`, jwt.issue, challengeController.validate);
     app.get(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-options/:userId`, challengeController.getFido2EnrollmentOptions);
     app.get(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-challenge/:challengeId`, challengeController.getFido2ChallengeOptions);
-    app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-challenge`, jwt.issue(), challengeController.validateFido2ChallengeResponse);
+    app.post(`${API_BASE}/${CHALLENGES_ENDPOINT}/fido2-challenge`, jwt.issue, challengeController.validateFido2ChallengeResponse);
 
     /**
      * Redirects, all AUTHENTICATED
@@ -202,16 +178,16 @@ createConnection().then((connection) => {
     app.post(`${API_BASE}/${WEBHOOKS_ENDPOINT}/incoming-email`, webhooksController.incomingEmail);
 
     // TODO: maybe a separate endpoint
-    app.get(`${API_BASE}/${WEBHOOKS_ENDPOINT}/`, jwt.verify(), webhooksController.list);
-    app.get(`${API_BASE}/${WEBHOOKS_ENDPOINT}/:id`, jwt.verify(), webhooksController.getById);
-    app.delete(`${API_BASE}/${WEBHOOKS_ENDPOINT}/:id`, jwt.verify(), webhooksController.deleteById);
+    app.get(`${API_BASE}/${WEBHOOKS_ENDPOINT}/`, jwt.authenticate, webhooksController.list);
+    app.get(`${API_BASE}/${WEBHOOKS_ENDPOINT}/:id`, jwt.authenticate, webhooksController.getById);
+    app.delete(`${API_BASE}/${WEBHOOKS_ENDPOINT}/:id`, jwt.authenticate, webhooksController.deleteById);
 
 
     app.get(`${API_BASE}/${NUMBERS_ENDPOINT}/:region`, numbersController.listNumbers);
     app.get(`${API_BASE}/${NUMBERS_ENDPOINT}/shortcode/:shortCode`, numbersController.findSharedProviderNumber);
 
-    app.post(`${API_BASE}/${NUMBERS_ENDPOINT}/purchase/:phoneNumber`, jwt.verify(), numbersController.purchase);
-    app.delete(`${API_BASE}/${NUMBERS_ENDPOINT}/:phoneNumber`, jwt.verify(), numbersController.release);
+    app.post(`${API_BASE}/${NUMBERS_ENDPOINT}/purchase/:phoneNumber`, jwt.authenticate, numbersController.purchase);
+    app.delete(`${API_BASE}/${NUMBERS_ENDPOINT}/:phoneNumber`, jwt.authenticate, numbersController.release);
 
     app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}`, sharedProviderController.getAll);
     app.get(`${API_BASE}/${PROVIDERS_ENDPOINT}/:id`, sharedProviderController.getById);
@@ -223,7 +199,5 @@ createConnection().then((connection) => {
     app.post(`${API_BASE}/${DEVICE_ENDPOINT}`, deviceController.create);
     app.delete(`${API_BASE}/${DEVICE_ENDPOINT}/:id`, deviceController.delete);
 
-    app.listen(PORT, () => {
-        console.log(`Manyfactor API Listening on port ${PORT}`);
-    });
-});
+    return app;
+}

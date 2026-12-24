@@ -5,9 +5,6 @@ const url = require('url');
 const crypto = require('crypto');
 // const jwt = require('jsonwebtoken');
 
-const hostname = process.env.HOSTNAME || "localhost";
-// const jwt_secret = process.env.JWT_SECRET || "defaultsecret";
-
 export const fidoResponseToCredentials = (fido2Response: any): [string, number, string] => {
     if (!fido2Response.id)
         throw new Error("id is missing");
@@ -41,7 +38,7 @@ export const fidoResponseToCredentials = (fido2Response: any): [string, number, 
     ];
 }
 
-export const valiateFido2ChallengeResponse = (challengeResponse: any): string => {
+export const valiateFido2ChallengeResponse = (challengeResponse: any, hostname: string): string => {
     // console.log('in validation. challengeResponse: ', challengeResponse);
 
     const cData = base64url.decode(challengeResponse.response.clientDataJSON);
@@ -55,7 +52,7 @@ export const valiateFido2ChallengeResponse = (challengeResponse: any): string =>
     // console.log('authData', authData);
     // console.log('sig', sig);
 
-    validateClientData(clientDataJson, "webauthn.get");
+    validateClientData(clientDataJson, "webauthn.get", hostname);
 
     const authenticatorData = parseAuthenticatorData(authData);
     // console.log('authenticatorData', authenticatorData);
@@ -159,7 +156,7 @@ const coseToJwk = (cose: any) => {
     }
 }
 
-const validateClientData = (clientData: any, type: string) => {
+const validateClientData = (clientData: any, type: string, hostname: string) => {
     if (clientData.type !== type)
         throw new Error("collectedClientData type was expected to be " + type);
 

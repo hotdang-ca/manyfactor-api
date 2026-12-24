@@ -1,3 +1,4 @@
+import { AppConfig } from '../providers';
 import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
 
@@ -43,6 +44,7 @@ export class WebhooksController {
         redirectsService: RedirectsService,
         inMemoryStoreService: InMemoryStoreService,
         notificationService: NotificationService,
+        private readonly config: AppConfig,
      ) {
         this.redirectsService = redirectsService;
         this.webhooksService = webhooksService;
@@ -95,10 +97,8 @@ export class WebhooksController {
                     break;
                 case DestinationType.DEVICE:
                     // TODO: should we actually pass this to handleredirect?
-                    if (to.includes('living-shoot-valley@manyfactor.io') 
-                        || to.includes('james+stonesthrow@hotdang.ca') 
-                        || from.includes('living-shoot-valley@manyfactor.io')
-                    ) { // TODO: maybe check against an array
+                    if (this.config.orderRecipients.some(address => to.includes(address))
+                        || this.config.orderSenders.some(address => from.includes(address))) {
                         this.notificationService.sendMessage(
                             destination,
                             new FirebaseMessage('You just received an order!', 'Manyfactor.io redirect'), (response: any) => {

@@ -1,15 +1,13 @@
 import { SharedPhoneNumber } from "../entity/SharedPhoneNumber";
-import { getRepository } from "typeorm";
+import { EntityManager } from "typeorm";
 import { boundClass } from "autobind-decorator";
 
 @boundClass
 export class SharedNumberService {
-    constructor() {
-        console.log('Shared Numbers Service created.');
-    }
+    constructor(private readonly db: EntityManager) {}
 
     public async getAll(): Promise<SharedPhoneNumber[]> {
-        const allNumbers: SharedPhoneNumber[] = await getRepository(SharedPhoneNumber).find();
+        const allNumbers: SharedPhoneNumber[] = await this.db.getRepository(SharedPhoneNumber).find();
         return allNumbers;
     }
 }

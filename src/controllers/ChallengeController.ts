@@ -1,53 +1,30 @@
 import { Request, Response } from "express";
 import { boundClass } from 'autobind-decorator'
 import { hotp } from 'otplib';
-import * as Mailgun from 'mailgun-js';
-import * as yub from 'yub';
-
-var TextDecoder = require("util").TextDecoder;
-
+import { AppConfig, Providers } from '../providers';
 const { Fido2Lib } = require('fido2-lib');
 
 import { ChallengeService } from "../services/ChallengeService";
 import { ChallengeType } from "../enums/ChallengeType";
-import { YubVerifyResponse } from "./CredentialsController";
 import { CredentialsService } from "../services/CredentialsService";
 import { valiateFido2ChallengeResponse } from "../utils/fido2-utils";
 import { NotificationService } from "../services/NotificationService";
 import { FirebaseMessage } from "../models/FirebaseMessage";
-import { DeviceService } from "../services/DeviceService";
 
 @boundClass
 export class ChallengeController {
-    private readonly challengeService: ChallengeService;
-    private readonly credentialsService: CredentialsService;
-    private readonly mailgunApi: Mailgun.Mailgun;
-    private readonly twilioClient: any;
-    private readonly yubClient: any = yub;
     private readonly f2l: any;
-    private readonly notificationService: NotificationService;
-    
-    private challengeBuffer = new Map();
 
-    constructor(challengeService: ChallengeService, credentialsService: CredentialsService, notificationService: NotificationService) {
-        this.challengeService = challengeService;
-        this.credentialsService = credentialsService;
-        this.notificationService = notificationService;
-        
-        this.mailgunApi = new Mailgun({
-            apiKey: '***REMOVED***',
-            domain: 'mg.manyfactor.io',
-        });
-
-        this.twilioClient = require('twilio')('***REMOVED***', '***REMOVED***', { 
-            lazyLoading: true 
-        });
-
-        this.yubClient.init('56223', 'D8aZKKSW2NsqspC0to7h/cPSZ7M=');
-
+    constructor(
+        private readonly challengeService: ChallengeService,
+        private readonly credentialsService: CredentialsService,
+        private readonly notificationService: NotificationService,
+        private readonly providers: Pick<Providers, 'sms' | 'email' | 'verifyOtp'>,
+        private readonly config: AppConfig,
+    ) {
         const fido2LibOptions = {
             timeout: 60 * 1000,
-            rpId: process.env.HOSTNAME || 'localhost', // TODO: change to public-facing URL, eg, beta.manyfactor.io
+            rpId: config.rpId,
             rpName: `Manyfactor.io`,
             attestation: 'direct',
             cryptoParams: [ -7 ],
@@ -82,48 +59,19 @@ export class ChallengeController {
                     });
                     return res.status(200).send({ status: 'ok' }); // TODO: of course, don't send the whole challenge...
                 case ChallengeType.EMAIL:
-                    // TODO: refactor into own method
-                    const emailData: Mailgun.messages.SendData = {
-                        from: 'Manyfactor.io <manyfactor@mg.manyfactor.io>',
-                        to: challenge.destination,
-                        subject: 'Your Manyfactor.io One Time Password',
-                        text: `${challenge.challenge} is your Manyfactor.io One Time Password`,
-                    };
-
-                    this.mailgunApi.messages().send(emailData, (error: Mailgun.Error, body: Mailgun.messages.SendResponse) => {
-                        if (!error) {
-                            return res.status(200).send({ status: 'ok', challenge }); // TODO: of course, don't send the whole challenge...
-                        }
-                        
-                        console.error('Error sending mail: ', error.message);
-                        return res.status(error.statusCode).json(error);
-                    });
-                    break;
+                    await this.providers.email(challenge.destination, 'Your Manyfactor.io One Time Password',
+                        `${challenge.challenge} is your Manyfactor.io One Time Password`);
+                    return res.status(200).send({ status: 'ok', challenge });
                 case ChallengeType.SMS:
-                    this.twilioClient.messages
-                        .create({
-                            body: `${challenge.challenge} is your Manyfactor.io One Time Password`,
-                            from: '+13069922727',
-                            to: `+1${challenge.destination}`,
-                        })
-                        .then((messageResponse: any) => {
-                            console.log(messageResponse);
-                            // TODO: handle an error.
-                            return res.status(200).send({ status: 'ok', challenge }); // TODO: of course, don't send the whole challenge...
-
-                        })
-                        .catch((error: any) => {
-                            console.error('Error sending sms: ', error);
-                            throw new Error(error.message);
-                            // return res.status(error.statusCode).json(error);
-                        });
-                    break;
+                    await this.providers.sms('+1' + challenge.destination,
+                        `${challenge.challenge} is your Manyfactor.io One Time Password`);
+                    return res.status(200).send({ status: 'ok', challenge });
                 case ChallengeType.DEVICE:
                     // lets just get a HOTP challenge for now. In the future, we can just use device acknowledgement
                     const otp = challenge.challenge;
                     const body = `${otp} is your Manyfactor.io One Time Password`;
 
-                    this.notificationService.sendMessage(
+                    await this.notificationService.sendMessage(
                         challenge.destination, 
                         new FirebaseMessage(body, 'Manyfactor.io Authenication'),
                         (response: any) => {
@@ -156,7 +104,6 @@ export class ChallengeController {
                 return res.status(400).json({ error: 'Failed challenge'});
             }
 
-            console.log('challeng', challenge);
 
             switch (challenge.type) {
                 case ChallengeType.YUBIKEYOTP:
@@ -236,8 +183,7 @@ export class ChallengeController {
         // TODO: validate user?
         
         let registrationOptions = await this.f2l.attestationOptions();
-        var decoder = new TextDecoder('utf8');
-        var b64encodedChallenge = btoa(decoder.decode(registrationOptions.challenge));
+        const b64encodedChallenge = Buffer.from(registrationOptions.challenge).toString('base64');
 
         // TODO: store the challenge... we'll have to verify later
         // console.log(`FIDO2 CHALLENGE: ${b64encodedChallenge}`);
@@ -259,9 +205,8 @@ export class ChallengeController {
     }
 
     public async getFido2ChallengeOptions(req: Request, res: Response) {
-        const assertionOptions = await await this.f2l.assertionOptions();
-        var decoder = new TextDecoder('utf8');
-        var b64encodedChallenge = btoa(decoder.decode(assertionOptions.challenge));
+        const assertionOptions = await this.f2l.assertionOptions();
+        const b64encodedChallenge = Buffer.from(assertionOptions.challenge).toString('base64');
         
         const { challengeId } = req.params;
         const credentials = await this.credentialsService.getById(challengeId);
@@ -300,7 +245,7 @@ export class ChallengeController {
         if (!credential.fidoPublicKey)
             throw new Error("Could not read stored credential public key");
 
-        const hash = valiateFido2ChallengeResponse(challengeResponse);
+        const hash = valiateFido2ChallengeResponse(challengeResponse, this.config.rpId);
 
         await this.challengeService.remove(challenge);
 
@@ -313,7 +258,7 @@ export class ChallengeController {
 
     // TODO: move to a separate controller
     private getChallengeToken(): [string, number] {
-        const secret = 'KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD';
+        const secret = this.config.hotpSecret;
         const counter = Math.floor(Math.random() * 1000);
 
         const hotpToken = hotp.generate(secret, counter);
@@ -321,43 +266,15 @@ export class ChallengeController {
     }
 
     private validateHotp(token: string, counter: number): boolean {
-        const secret = 'KVKFKRCPNZQUYMLXOVYDSQKJKZDTSRLD';
+        const secret = this.config.hotpSecret;
         const isValid = hotp.check(token, secret, counter);
 
         return isValid;
     }
 
     private async validateYubiOtp(otp: string, destination: string): Promise<boolean> {
-        const validatePromise = new Promise<boolean>((resolve, _) => {
-            this.yubClient.verify(otp, async (err: any, data: YubVerifyResponse) => {
-                if (err) {
-                    console.log(`YUBIKEY VERIFY ERROR: An error: ${err.message}`);
-                    resolve(false);
-                    return;
-                }
-                
-                if (!(data.status === 'OK') || !data.signatureVerified || !data.valid) {
-                    console.log(`YUBIKEY VERIFY ERROR: bad key:`, data);
-                    resolve(false);
-                    return;
-                }
-
-                const cred = await this.credentialsService.getByEmail(destination);    
-                if (!cred.yubikeyIdentifier) {
-                    console.log('YUBIKEY VERIFY ERROR: no matching yubikey to credential');
-                    resolve(false);
-                    return;
-                }
-    
-                const isMatch = cred.yubikeyIdentifier === data.identity;    
-                if (!isMatch) {
-                    console.log('Yubikeys are not the same identity as we have stored.');
-                }
-                resolve(isMatch);
-            });
-        });
-        const result = await validatePromise;
-
-        return result;
+        const identity = await this.providers.verifyOtp(otp);
+        const credential = await this.credentialsService.getByEmail(destination);
+        return !!identity && identity === credential.yubikeyIdentifier;
     }
 }
