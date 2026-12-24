@@ -59,6 +59,14 @@ An exported `TEST_DATABASE_URL` takes precedence over the generated URL. To use 
 
 Each HTTP test runs migrations in a fresh schema and drops that schema on completion. Tests use fake providers, an injectable clock and an ephemeral loopback HTTP port. Live provider settings are unnecessary.
 
+## Login and authorization tests
+
+Run `npm run check` with the test database available. For a focused run after building, use `node --test test/authorization.test.js test/login-lifecycle.test.js test/login-contract.test.js`.
+
+- Register each new endpoint in `test/authorization.test.js`. Add a protected case with the expected owner and other User responses, or list an intentionally public route in `publicRoutes`. The test compares that inventory with the routes Express registers.
+- Add each new Auth Factor to the lifecycle cases in `test/login-lifecycle.test.js`. The injected clock tests both sides of the five-minute expiry boundary.
+- Keep `test/fixtures/login.json` and the browser's `src/test/login.json` in sync. The API tests check real HTTP responses and compare both fixtures when the two repositories are checked out side by side. In an API-only checkout only the file comparison skips.
+
 ## Continuous integration
 
 On pushes and pull requests, GitHub Actions runs the checks against PostgreSQL 16, builds the Docker image and scans the checkout with Gitleaks. For events with a base commit it also scans the incoming commit range. The workflow reads the Node version from `.nvmrc`.

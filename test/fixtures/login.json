@@ -1,0 +1,20 @@
+{
+  "signin": {
+    "credential": {
+      "id": "a46a8deb-37a9-493d-8032-ab5e415e9c98",
+      "email": "member@example.org",
+      "user": {
+        "id": "d00fec97-bcfb-477b-91e6-378105ff1aa1",
+        "preferredLoginMethod": "email"
+      }
+    }
+  },
+  "created": { "status": "ok" },
+  "validated": {
+    "status": "success",
+    "sub": "d00fec97-bcfb-477b-91e6-378105ff1aa1",
+    "principal": "member@example.org"
+  },
+  "failed": { "status": "failed" },
+  "tokenHeader": "x-access-token"
+}

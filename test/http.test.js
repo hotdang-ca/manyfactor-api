@@ -1,65 +1,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { once } = require('node:events');
-const { createApp } = require('../dist/router');
-
-const unexpected = async () => { throw new Error('Unexpected provider call'); };
-const providers = {
-    sms: unexpected, email: unexpected, push: unexpected, verifyOtp: unexpected,
-    available: unexpected, purchase: unexpected, release: unexpected,
-};
-const config = { jwtSecret: randomUUID(), hotpSecret: randomUUID(), rpId: 'localhost', orderRecipients: [], orderSenders: [] };
-
-async function start(t, fakes = {}) {
-    const { database } = require('../dist/database');
-    const url = require('../scripts/test-db.cjs').testDatabaseUrl();
-    const schema = 'test_' + randomUUID().replaceAll('-', '');
-    const db = await database(url, schema).initialize();
-    t.after(async () => {
-        try {
-            await db.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
-        } finally {
-            await db.destroy();
-        }
-    });
-    await db.query('CREATE SCHEMA "' + schema + '"');
-    const [active] = await db.query('SELECT current_schema() AS name');
-    assert.equal(active.name, schema);
-    await db.runMigrations();
-    let time = Date.UTC(2026, 0, 1);
-    const codes = new Map();
-    const email = async (to, subject, text) => codes.set(to, text.split(' ')[0]);
-    const app = createApp(db.manager, config, { ...providers, email, ...fakes }, () => time);
-    const server = app.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    t.after(() => new Promise(resolve => {
-        server.close(resolve);
-        server.closeAllConnections();
-    }));
-    const base = 'http://127.0.0.1:' + server.address().port + '/api/v1';
-    async function http(path, body, headers = {}, method = body ? 'POST' : 'GET') {
-        return fetch(base + path, {
-            method,
-            headers: { 'Content-Type': 'application/json', ...headers },
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(5000),
-        });
-    }
-    async function request(path, body) {
-        const response = await http(path, body);
-        assert.equal(response.status, 200);
-        return response.json();
-    }
-    return { codes, request, http, advance(ms) { time += ms; } };
-}
+const { start, signup, signedInUser, denied } = require('./http');
 
 test('GET /api/v1/health reports readiness', async t => {
     const { request } = await start(t);
     assert.deepEqual(await request('/health'), { status: 'ok' });
 });
-
-const signup = (email = 'member@example.org') => ({ email, firstName: 'Test', lastName: 'User' });
 
 test('atomic signup creates one User with an email Auth Factor and public sign-in metadata', async t => {
     const { http, request } = await start(t);
@@ -74,23 +21,6 @@ test('atomic signup creates one User with an email Auth Factor and public sign-i
         credential: { id: user.credential.id, email: data.email, user: { id: user.id, preferredLoginMethod: 'email' } },
     });
 });
-
-async function signedInUser(api, email = signup().email) {
-    const { user } = await api.request('/auth/signup', signup(email));
-    const challenge = { type: 'email', destination: email, sub: user.id };
-    assert.deepEqual(await api.request('/challenges/new', challenge), { status: 'ok' });
-    const proof = { principal: email, sub: user.id, challengeResponse: api.codes.get(email) };
-    const response = await api.http('/challenges/validate', proof);
-    assert.equal(response.status, 200);
-    const headers = { 'X-Access-Token': response.headers.get('X-Access-Token') };
-    assert.ok(headers['X-Access-Token']);
-    return { user, headers, challenge, proof };
-}
-
-async function denied(response) {
-    assert.equal(response.headers.has('x-access-token'), false);
-    assert.ok([400, 401, 403, 404].includes(response.status));
-}
 
 test('email Login Challenges bind the User, expire after five minutes and issue one session', async t => {
     const api = await start(t);
@@ -184,39 +114,6 @@ test('a rejected route returns a generic error and leaves the API running', asyn
     assert.deepEqual(await request('/health'), { status: 'ok' });
 });
 
-test('protected routes require a session and profile and Auth Factor changes require ownership', async t => {
-    const api = await start(t);
-    const { http } = api;
-    const { user, headers } = await signedInUser(api);
-    const other = await signedInUser(api, 'other@example.org');
-    const profile = '/users/' + user.id;
-    const factor = '/auth/update/' + user.credential.id;
-    const options = '/challenges/fido2-options/' + user.id;
-    for (const path of ['/users', profile, profile + '/redirects', '/redirects/' + user.id, options,
-        '/devices/' + randomUUID(), '/numbers/any', '/numbers/shortcode/123', '/webhooks', '/webhooks/' + randomUUID()]) {
-        assert.equal((await http(path)).status, 401, path);
-    }
-    for (const [method, path] of [
-        ['PUT', profile], ['PUT', factor], ['POST', '/devices'], ['POST', '/redirects'],
-        ['POST', profile + '/redirects'], ['POST', '/numbers/purchase/123'], ['DELETE', '/numbers/123'],
-        ['DELETE', profile + '/redirects/123'], ['DELETE', '/webhooks/123'], ['PUT', '/devices/123'],
-        ['DELETE', '/devices/123'], ['PUT', '/redirects/123'], ['DELETE', '/redirects/123'],
-    ]) assert.equal((await http(path, {}, {}, method)).status, 401, path);
-    for (const path of [profile, options, profile + '/redirects', '/redirects/' + user.id]) {
-        assert.equal((await http(path, undefined, headers)).status, 200);
-        assert.ok([403, 404].includes((await http(path, undefined, other.headers)).status));
-    }
-    for (const [path, body] of [[profile, { firstName: 'Updated' }], [factor, { sms: '2025550123' }]]) {
-        assert.ok([403, 404].includes((await http(path, body, other.headers, 'PUT')).status));
-        assert.equal((await http(path, body, headers, 'PUT')).status, 201);
-    }
-    const { users } = await (await http('/users', undefined, headers)).json();
-    assert.deepEqual(users.map(u => u.id), [user.id]);
-    const result = await (await http(profile, undefined, headers)).json();
-    assert.equal(result.user.firstName, 'Updated');
-    assert.equal(result.user.credential.sms, '2025550123');
-});
-
 test('only the owner can manage a Device or enroll it as an Auth Factor', async t => {
     const api = await start(t);
     const { http } = api;
@@ -292,88 +189,4 @@ test('only the purchasing User can use and release a dedicated number', async t 
     const { redirect } = await created.json();
     assert.equal((await http('/redirects/' + redirect.id, undefined, headers, 'DELETE')).status, 204);
     assert.equal((await http(path, undefined, headers, 'DELETE')).status, 200);
-});
-
-test('an enrolled FIDO Auth Factor can complete a signed Login Challenge once', async t => {
-    const { generateKeyPairSync, randomBytes, createHash, sign } = require('node:crypto');
-    const cbor = require('cbor');
-    const api = await start(t);
-    const { user, headers } = await signedInUser(api);
-    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-    const { x, y } = publicKey.export({ format: 'jwk' });
-    const key = cbor.encode(new Map([[1, 2], [3, -7], [-1, 1],
-        [-2, Buffer.from(x, 'base64url')], [-3, Buffer.from(y, 'base64url')]]));
-    const id = randomBytes(32);
-    const hash = data => createHash('sha256').update(data).digest();
-    const rp = hash(config.rpId);
-    const clientData = (type, challenge) => Buffer.from(JSON.stringify({
-        type, challenge, origin: 'https://' + config.rpId,
-    }));
-    const options = await (await api.http('/challenges/fido2-options/' + user.id, undefined, headers)).json();
-    const authData = Buffer.concat([rp, Buffer.from([65]), Buffer.alloc(21), Buffer.from([id.length]), id, key]);
-    const fido2 = { id: id.toString('base64url'), response: {
-        clientDataJSON: clientData('webauthn.create', Buffer.from(options.challenge, 'base64').toString('base64url')).toString('base64url'),
-        attestationObject: cbor.encode({ fmt: 'none', attStmt: {}, authData }).toString('base64url'),
-    } };
-    assert.equal((await api.http('/auth/update/' + user.credential.id, { fido2 }, headers, 'PUT')).status, 201);
-    assert.equal((await api.http('/auth/update/' + user.credential.id, { fido2 }, headers, 'PUT')).status, 400);
-    const { publicKey: optionsToSign } = await api.request('/challenges/fido2-challenge/' + user.credential.id);
-    const client = clientData('webauthn.get', optionsToSign.challenge);
-    const data = Buffer.concat([rp, Buffer.from([1, 0, 0, 0, 1])]);
-    const response = {
-        clientDataJSON: client.toString('base64url'),
-        authenticatorData: data.toString('base64url'),
-        signature: sign('sha256', Buffer.concat([data, hash(client)]), privateKey).toString('base64url'),
-    };
-    const validate = () => api.http('/challenges/fido2-challenge', {
-        sub: user.id, principal: user.credential.email, challengeResponse: { id: fido2.id, response },
-    });
-    const { signature } = response;
-    response.signature = '';
-    await denied(await validate());
-    response.signature = signature;
-    const result = await validate();
-    assert.equal(result.status, 200);
-    assert.ok(result.headers.has('x-access-token'));
-    await denied(await validate());
-});
-
-test('SMS, device and YubiKey Login Challenges use enrolled factors and the configured signing key', async t => {
-    const { verify } = require('jsonwebtoken');
-    const deliveries = new Map();
-    const api = await start(t, {
-        sms: async (to, body) => deliveries.set(to, body.split(' ')[0]),
-        push: async message => deliveries.set(message.token, message.notification.body.split(' ')[0]),
-        verifyOtp: async () => 'enrolled-identifier',
-    });
-    const { user, headers } = await signedInUser(api);
-    const { device } = await (await api.http('/devices', { firebaseToken: 'phone' }, headers)).json();
-    const fields = { sms: '2025550123', deviceId: device.id, yubOtp: 'enroll' };
-    const update = await api.http('/auth/update/' + user.credential.id, fields, headers, 'PUT');
-    assert.equal(update.status, 201);
-    const { email, id } = user.credential;
-    assert.deepEqual(await api.request('/auth/signin', { email }), {
-        credential: { id, email, user: { id: user.id, preferredLoginMethod: 'email' } },
-    });
-    for (const [type, destination] of [['sms', '+12025550123'], ['yubikey-otp'], ['device', 'phone']]) {
-        const start = () => api.request('/challenges/new', { type, sub: user.id });
-        assert.deepEqual(await start(), { status: 'ok' });
-        const validate = () => api.http('/challenges/validate', {
-            sub: user.id, principal: email, challengeResponse: deliveries.get(destination) ?? type, yubotp: 'verify',
-        });
-        const result = await validate();
-        assert.equal(result.status, 200);
-        const claims = verify(result.headers.get('x-access-token'), config.jwtSecret, {
-            algorithms: ['HS256'], clockTimestamp: Date.UTC(2026, 0, 1) / 1000,
-        });
-        assert.equal(claims.sub, user.id);
-        await denied(await validate());
-        await start();
-        if (type === 'device') {
-            assert.equal((await api.http('/devices/' + device.id, undefined, headers, 'DELETE')).status, 204);
-        } else {
-            api.advance(300000);
-        }
-        await denied(await validate());
-    }
 });
